@@ -1,0 +1,127 @@
+erDiagram
+    USUARIO {
+        int id_usuario PK
+        varchar nombre_completo
+        varchar username UK
+        varchar password_hash
+        varchar rol
+    }
+
+    GESTION {
+        int id_gestion PK
+        int anio UK
+        int dia_vencimiento
+        varchar estado
+    }
+
+    NIVEL {
+        int id_nivel PK
+        varchar nombre UK
+    }
+
+    GRADO {
+        int id_grado PK
+        int id_nivel FK
+        varchar nombre
+        int numero_orden
+    }
+
+    PARALELO {
+        int id_paralelo PK
+        int id_grado FK
+        int id_gestion FK
+        varchar letra
+        int cupo_maximo
+    }
+
+    TARIFA_NIVEL {
+        int id_tarifa PK
+        int id_nivel FK
+        int id_gestion FK
+        numeric costo_matricula
+        numeric costo_mensualidad
+    }
+
+    TUTOR {
+        int id_tutor PK
+        varchar nombre_completo
+        varchar ci UK
+        varchar telefono
+    }
+
+    ESTUDIANTE {
+        int id_estudiante PK
+        int id_tutor FK
+        varchar nombre_completo
+        date fecha_nacimiento
+        varchar ci UK
+        varchar rude UK
+    }
+
+    INSCRIPCION {
+        int id_inscripcion PK
+        int id_estudiante FK
+        int id_paralelo FK
+        int id_gestion FK
+        date fecha_inscripcion
+        int mes_inicio
+        int orden_hermano
+        numeric porcentaje_descuento
+        varchar estado
+        date fecha_retiro
+    }
+
+    CONCEPTO_COBRO {
+        int id_concepto PK
+        varchar nombre UK
+        varchar tipo_concepto
+        numeric monto_referencial
+    }
+
+    CARGO_ESTUDIANTE {
+        int id_cargo PK
+        int id_inscripcion FK
+        int id_concepto FK
+        int mes_numero
+        date fecha_vencimiento
+        numeric monto_base
+        numeric descuento_hermano
+        numeric descuento_anticipado
+        numeric monto_final
+        numeric saldo_pendiente
+        varchar estado
+    }
+
+    RECIBO {
+        int id_recibo PK
+        varchar numero_recibo UK
+        int id_tutor FK
+        int id_usuario FK
+        timestamp fecha_emision
+        varchar metodo_pago
+        numeric total_recibo
+        varchar observacion
+    }
+
+    DETALLE_RECIBO {
+        int id_detalle PK
+        int id_recibo FK
+        int id_cargo FK
+        numeric monto_abonado
+    }
+
+    NIVEL ||--o{ GRADO : "tiene"
+    GRADO ||--o{ PARALELO : "se_divide_en"
+    GESTION ||--o{ PARALELO : "habilita"
+    NIVEL ||--o{ TARIFA_NIVEL : "tiene_tarifa"
+    GESTION ||--o{ TARIFA_NIVEL : "aplica_tarifa"
+    TUTOR ||--o{ ESTUDIANTE : "representa"
+    ESTUDIANTE ||--o{ INSCRIPCION : "realiza"
+    PARALELO ||--o{ INSCRIPCION : "asigna"
+    GESTION ||--o{ INSCRIPCION : "enmarca"
+    INSCRIPCION ||--o{ CARGO_ESTUDIANTE : "genera"
+    CONCEPTO_COBRO ||--o{ CARGO_ESTUDIANTE : "tipifica"
+    TUTOR ||--o{ RECIBO : "paga"
+    USUARIO ||--o{ RECIBO : "emite"
+    RECIBO ||--|{ DETALLE_RECIBO : "contiene"
+    CARGO_ESTUDIANTE ||--o{ DETALLE_RECIBO : "se_abona_en"

@@ -1,0 +1,15 @@
+VERSIÓN: v2.1 – Modelo Entidad-Relación Corregido (13 Entidades en Notación Chen)
+HERRAMIENTA IA: Google Gemini
+
+1. PROMPT / LO QUE SE PIDIÓ:
+"Modifica el código Mermaid anterior: convierte primero la relación define_tarifa en una entidad intermedia con su propia PK, y luego convierte también la relación abona en una entidad intermedia para que no quede ningún atributo suelto en los rombos."
+
+2. RESULTADO DE LA IA:
+Reescribió el diagrama ER en Notación Chen con 13 entidades, creando las entidades asociativas TARIFA_NIVEL (con id_tarifa, costo_matricula, costo_mensualidad) y DETALLE_RECIBO (con id_detalle, monto_abonado), dejando todas las relaciones como 1:N puras.
+
+3. QUÉ SE RESCATÓ:
+- La correspondencia exacta 1 a 1 entre las 13 entidades del ER y las futuras tablas del Modelo Relacional.
+- La legibilidad del código Mermaid para importarlo directamente en draw.io.
+
+4. QUÉ SE DESCARTÓ:
+- Ningún elemento; esta versión quedó aprobada como base del módulo administrativo y financiero.

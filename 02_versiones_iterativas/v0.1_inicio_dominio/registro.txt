@@ -1,0 +1,17 @@
+VERSIÓN: v0.1 – Definición de Dominio y Alcance Inicial
+HERRAMIENTA IA: Google Gemini
+
+1. PROMPT / LO QUE SE PIDIÓ:
+"Necesito una guía de levantamiento de requerimientos y preguntas para diseñar la base de datos de una farmacia. / Cambio de planes: la farmacia no me responde, ahora lo haremos para el colegio de mi papá (Colegio Fielding Bolivia). ¿Qué cambia y en qué área conviene enfocarnos?"
+
+2. RESULTADO DE LA IA:
+Propuso inicialmente un modelo de inventario por lotes y fechas de vencimiento para la farmacia. Al cambiar de caso, explicó la transición hacia un sistema escolar (Tutores, Estudiantes, Gestiones y Cursos) y planteó dos enfoques posibles: Opción A (Inscripciones y Control de Mensualidades) y Opción B (Gestión Académica/Notas), recomendando excluir facturación electrónica tributaria (SIN) y planillas de sueldos.
+
+3. QUÉ SE RESCATÓ:
+- Se eligió trabajar sobre el Colegio Fielding Bolivia (Sucre) por tener acceso directo a las reglas y archivos reales a través del Director.
+- Se arrancó priorizando la Opción A (Inscripciones y Cobros de Mensualidades) por ser la necesidad administrativa más urgente.
+- Se aceptó dejar fuera la facturación electrónica porque el colegio emite recibo interno propio.
+
+4. QUÉ SE DESCARTÓ:
+- Se descartó el proyecto de la farmacia por falta de respuesta del negocio.
+- Se descartó incluir contabilidad general, impuestos (SIN) y sueldos de profesores.

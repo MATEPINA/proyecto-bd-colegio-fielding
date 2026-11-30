@@ -1,0 +1,15 @@
+VERSIÓN: v1.0 – Diseño del Primer Instrumento de Levantamiento (Cobros)
+HERRAMIENTA IA: Google Gemini + Google Forms
+
+1. PROMPT / LO QUE SE PIDIÓ:
+"Créame un prompt para pegarlo en Google Forms y que genere automáticamente un cuestionario cerrado (con opción 'Otra') para levantar las reglas de inscripciones y mensualidades del Colegio Fielding Bolivia."
+
+2. RESULTADO DE LA IA:
+Entregó un prompt estructurado con 9 preguntas cerradas sobre niveles educativos, descuentos por hermanos, cuotas mensuales (febrero a noviembre), días de vencimiento, pagos parciales, métodos de pago, datos de estudiante/tutor y roles de usuario, más 1 pregunta abierta para datos institucionales y precios.
+
+3. QUÉ SE RESCATÓ:
+- El formato de preguntas cerradas con opción "Otra" para que el Director responda rápido y sin ambigüedades.
+- La pregunta abierta final que permitió obtener los datos reales: Colegio Fielding Bolivia (Calle Arenales 210, Tel. 70321116), tarifas (Inicial Bs 550, Primaria Bs 720, Secundaria Bs 790), descuentos escalonados por hermanos (10 %, 50 %, 100 %) y 5 % por pago anual adelantado.
+
+4. QUÉ SE DESCARTÓ / CORRIGIÓ:
+- Antes de enviar el formulario, se verificó que faltaban escenarios críticos del colegio: retiros a mitad de año, cobros extras (agenda, seguro, certificados) y bloqueo de inscripción por deudas de gestiones anteriores. Se amplió el instrumento a 12 preguntas cerradas (P01–P12) y 1 pregunta abierta (PA).

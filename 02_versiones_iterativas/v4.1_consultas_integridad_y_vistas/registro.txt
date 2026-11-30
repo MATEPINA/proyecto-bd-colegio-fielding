@@ -1,0 +1,21 @@
+VERSIÓN: v4.1 – Consultas SQL, Pruebas DML, Integridad y Vistas
+FECHA: 29/11/2026
+HERRAMIENTA IA: Google Gemini
+
+1. PROMPT / LO QUE SE PIDIÓ:
+"Genera el script de consultas SQL cubriendo todos los requisitos del colegio (cobros, notas y asistencias) usando JOIN, GROUP BY, HAVING, CASE WHEN, COALESCE, AGE() y DATE_TRUNC; además de los scripts de pruebas INSERT/UPDATE/DELETE, pruebas de rechazo por restricciones y vistas para reportes."
+
+2. RESULTADO DE LA IA:
+Entregó los 4 scripts finales listos para PostgreSQL:
+- 03_consultas.sql: 15 consultas analíticas y operativas (Q1 a Q15) para inscripciones, cupos, hermanos, morosidad, boletines por dimensiones y control de atrasos/faltas.
+- 04_dml.sql: Pruebas controladas de INSERT (3er hermano con 50 %), UPDATE (retiro congelando cuotas a 'No_Exigible') y DELETE (borrado de asistencia errónea) con consultas SELECT antes y después.
+- 05_integridad.sql: 5 intentos de inserción inválida para validar rechazos por CHECK, UNIQUE y FOREIGN KEY.
+- 06_operaciones_vistas.sql: 3 transacciones completas (BEGIN ... COMMIT) y 3 vistas (vw_estado_cuenta_estudiantes, vw_boletin_trimestral, vw_resumen_asistencia_materia).
+
+3. QUÉ SE RESCATÓ:
+- Las 15 consultas alineadas con los requisitos funcionales (RF01–RF17) y la regla real de conversión de 3 atrasos = 1 falta (Q12).
+- Las 3 vistas y transacciones que servirán como base directa para conectar la interfaz gráfica de usuario.
+
+4. QUÉ SE VERIFICÓ / CORRIGIÓ:
+- En la consulta Q15 (resumen ejecutivo por nivel), se verificó evitar el cruce directo entre INSCRIPCION y CARGO_ESTUDIANTE en un mismo SELECT porque multiplicaba el conteo de estudiantes activos; se corrigió usando subconsultas derivadas agrupadas en el FROM.
+- Se verificó que las 5 pruebas de 05_integridad.sql arrojen los mensajes ERROR esperados en pgAdmin al ejecutarse una por una.

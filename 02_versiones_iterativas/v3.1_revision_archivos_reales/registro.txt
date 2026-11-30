@@ -1,0 +1,19 @@
+VERSIÓN: v3.1 – Auditoría contra Evidencia Real y Modelo Completo (19 Entidades/Tablas)
+HERRAMIENTA IA: Google Gemini
+
+1. PROMPT / LO QUE SE PIDIÓ:
+"Revisa los archivos reales enviados por el Colegio Fielding Bolivia (FILIACON_FIELDING_COMPLETA.xlsx, POR_COBRAR_2026_FIELDING.xlsx, Centralizador 1ro Sec, planillas de Álgebra y Robótica, 1ro Primaria, lista de 12 docentes y foto de recibo + comprobante BNB) y verifica si el modelo de 19 tablas coincide con la realidad o requiere correcciones."
+
+2. RESULTADO DE LA IA:
+Auditó todos los documentos reales del colegio, identificó familias reales con hermanos (Sotar Campos, Amachuy Zeballos, Gonzales Cuevas), alumnos retirados reales, 12 docentes reales y contrastó el recibo físico de la estudiante Astete Medina Laila (Bs 758,40 por transferencia BNB).
+
+3. QUÉ SE RESCATÓ:
+- El inventario completo de datos reales listos para poblar las 19 tablas en PostgreSQL.
+- El hallazgo documental de que el recibo físico no trae número correlativo impreso (se autogenerará en el sistema) y registra un pago con descuento especial de Bs 758,40 frente a los Bs 790 base de Secundaria.
+
+4. QUÉ SE DESCARTÓ / CORRIGIÓ:
+Se corrigieron 4 supuestos del modelo tras contrastar con los archivos reales:
+- Se relajó TUTOR.ci de NOT NULL a NULL opcional porque el padrón de filiación del colegio no registra cédula de los tutores.
+- Se amplió CALIFICACION para guardar las dimensiones bolivianas (nota_ser, nota_saber, nota_hacer, nota_decidir, nota_autoevaluacion, nota_trimestral) más valoracion_literal para Inicial.
+- Se añadió PERIODO.estado ('Abierto', 'Cerrado') para bloquear modificaciones docentes tras el cierre trimestral.
+- Se añadió 'Oyente' en INSCRIPCION.estado y se estandarizó PARALELO.letra = 'U' (Único) al verificar que cada grado tiene un solo grupo.

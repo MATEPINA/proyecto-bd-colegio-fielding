@@ -1,0 +1,15 @@
+VERSIÓN: v2.0 – Borrador Inicial Modelo Entidad-Relación (Notación Chen)
+HERRAMIENTA IA: Google Gemini
+
+1. PROMPT / LO QUE SE PIDIÓ:
+"Genera un código Mermaid válido del Modelo Entidad-Relación conceptual (sin llaves foráneas ni tipos de datos) en Notación Chen para pegarlo en draw.io, dividido en bloques."
+
+2. RESULTADO DE LA IA:
+Generó 11 entidades organizadas en 3 bloques (G1: Estructura Académica, G2: Personas e Inscripción, G3: Cobros y Caja), conectadas mediante rombos de relación y óvalos de atributos.
+
+3. QUÉ SE RESCATÓ:
+- La organización visual en 3 bloques funcionales limpios.
+- La identificación correcta de las cardinalidades base (1:N) entre Tutor, Estudiante, Inscripción, Nivel, Grado y Paralelo.
+
+4. QUÉ SE DESCARTÓ / RECHAZÓ:
+- Se rechazó este borrador porque la IA colocó atributos colgando directamente encima de dos rombos Muchos a Muchos (M:N): costo_matricula y costo_mensualidad sobre el rombo "define_tarifa", y monto_abonado sobre el rombo "abona". Para lograr una traducción directa 1 a 1 al Modelo Relacional en draw.io, se decidió convertir ambas relaciones en entidades asociativas explícitas.

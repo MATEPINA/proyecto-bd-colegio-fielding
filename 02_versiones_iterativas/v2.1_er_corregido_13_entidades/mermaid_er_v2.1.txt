@@ -1,0 +1,204 @@
+flowchart LR
+
+    subgraph G1["Estructura Académica"]
+        NIVEL["NIVEL"]
+        GRADO["GRADO"]
+        PARALELO["PARALELO"]
+        GESTION["GESTION"]
+        TARIFA_NIVEL["TARIFA_NIVEL"]
+
+        r_comprende{"comprende"}
+        r_se_divide_en{"se_divide_en"}
+        r_habilita{"habilita"}
+        r_tiene_tarifa{"tiene_tarifa"}
+        r_aplica_tarifa{"aplica_tarifa"}
+
+        niv_id(["id_nivel (PK)"])
+        niv_nombre(["nombre"])
+
+        gra_id(["id_grado (PK)"])
+        gra_nombre(["nombre"])
+        gra_orden(["numero_orden"])
+
+        par_id(["id_paralelo (PK)"])
+        par_letra(["letra"])
+        par_cupo(["cupo_maximo"])
+
+        ges_id(["id_gestion (PK)"])
+        ges_anio(["anio"])
+        ges_dia(["dia_vencimiento"])
+        ges_estado(["estado"])
+
+        tar_id(["id_tarifa (PK)"])
+        tar_matricula(["costo_matricula"])
+        tar_mensualidad(["costo_mensualidad"])
+    end
+
+    subgraph G2["Personas e Inscripción"]
+        TUTOR["TUTOR"]
+        ESTUDIANTE["ESTUDIANTE"]
+        INSCRIPCION["INSCRIPCION"]
+
+        r_representa{"representa"}
+        r_realiza{"realiza"}
+        r_asigna{"asigna"}
+        r_enmarca{"enmarca"}
+
+        tut_id(["id_tutor (PK)"])
+        tut_nombre(["nombre_completo"])
+        tut_ci(["ci"])
+        tut_telefono(["telefono"])
+
+        est_id(["id_estudiante (PK)"])
+        est_nombre(["nombre_completo"])
+        est_nacimiento(["fecha_nacimiento"])
+        est_ci(["ci"])
+        est_rude(["rude"])
+
+        ins_id(["id_inscripcion (PK)"])
+        ins_fecha(["fecha_inscripcion"])
+        ins_mes(["mes_inicio"])
+        ins_hermano(["orden_hermano"])
+        ins_desc(["porcentaje_descuento"])
+        ins_estado(["estado"])
+        ins_retiro(["fecha_retiro"])
+    end
+
+    subgraph G3["Cobros y Caja"]
+        CONCEPTO_COBRO["CONCEPTO_COBRO"]
+        CARGO_ESTUDIANTE["CARGO_ESTUDIANTE"]
+        RECIBO["RECIBO"]
+        DETALLE_RECIBO["DETALLE_RECIBO"]
+        USUARIO["USUARIO"]
+
+        r_genera{"genera"}
+        r_tipifica{"tipifica"}
+        r_paga{"paga"}
+        r_emite{"emite"}
+        r_contiene{"contiene"}
+        r_se_abona_en{"se_abona_en"}
+
+        con_id(["id_concepto (PK)"])
+        con_nombre(["nombre"])
+        con_tipo(["tipo_concepto"])
+        con_monto(["monto_referencial"])
+
+        car_id(["id_cargo (PK)"])
+        car_mes(["mes_numero"])
+        car_venc(["fecha_vencimiento"])
+        car_base(["monto_base"])
+        car_dhermano(["descuento_hermano"])
+        car_danticipado(["descuento_anticipado"])
+        car_final(["monto_final"])
+        car_saldo(["saldo_pendiente"])
+        car_estado(["estado"])
+
+        rec_id(["id_recibo (PK)"])
+        rec_numero(["numero_recibo"])
+        rec_fecha(["fecha_emision"])
+        rec_metodo(["metodo_pago"])
+        rec_total(["total_recibo"])
+        rec_obs(["observacion"])
+
+        det_id(["id_detalle (PK)"])
+        det_monto(["monto_abonado"])
+
+        usu_id(["id_usuario (PK)"])
+        usu_nombre(["nombre_completo"])
+        usu_username(["username"])
+        usu_hash(["password_hash"])
+        usu_rol(["rol"])
+    end
+
+    NIVEL --- niv_id
+    NIVEL --- niv_nombre
+    GRADO --- gra_id
+    GRADO --- gra_nombre
+    GRADO --- gra_orden
+    PARALELO --- par_id
+    PARALELO --- par_letra
+    PARALELO --- par_cupo
+    GESTION --- ges_id
+    GESTION --- ges_anio
+    GESTION --- ges_dia
+    GESTION --- ges_estado
+    TARIFA_NIVEL --- tar_id
+    TARIFA_NIVEL --- tar_matricula
+    TARIFA_NIVEL --- tar_mensualidad
+
+    TUTOR --- tut_id
+    TUTOR --- tut_nombre
+    TUTOR --- tut_ci
+    TUTOR --- tut_telefono
+    ESTUDIANTE --- est_id
+    ESTUDIANTE --- est_nombre
+    ESTUDIANTE --- est_nacimiento
+    ESTUDIANTE --- est_ci
+    ESTUDIANTE --- est_rude
+    INSCRIPCION --- ins_id
+    INSCRIPCION --- ins_fecha
+    INSCRIPCION --- ins_mes
+    INSCRIPCION --- ins_hermano
+    INSCRIPCION --- ins_desc
+    INSCRIPCION --- ins_estado
+    INSCRIPCION --- ins_retiro
+
+    CONCEPTO_COBRO --- con_id
+    CONCEPTO_COBRO --- con_nombre
+    CONCEPTO_COBRO --- con_tipo
+    CONCEPTO_COBRO --- con_monto
+    CARGO_ESTUDIANTE --- car_id
+    CARGO_ESTUDIANTE --- car_mes
+    CARGO_ESTUDIANTE --- car_venc
+    CARGO_ESTUDIANTE --- car_base
+    CARGO_ESTUDIANTE --- car_dhermano
+    CARGO_ESTUDIANTE --- car_danticipado
+    CARGO_ESTUDIANTE --- car_final
+    CARGO_ESTUDIANTE --- car_saldo
+    CARGO_ESTUDIANTE --- car_estado
+    RECIBO --- rec_id
+    RECIBO --- rec_numero
+    RECIBO --- rec_fecha
+    RECIBO --- rec_metodo
+    RECIBO --- rec_total
+    RECIBO --- rec_obs
+    DETALLE_RECIBO --- det_id
+    DETALLE_RECIBO --- det_monto
+    USUARIO --- usu_id
+    USUARIO --- usu_nombre
+    USUARIO --- usu_username
+    USUARIO --- usu_hash
+    USUARIO --- usu_rol
+
+    NIVEL ---|1| r_comprende
+    r_comprende ---|N| GRADO
+    GRADO ---|1| r_se_divide_en
+    r_se_divide_en ---|N| PARALELO
+    GESTION ---|1| r_habilita
+    r_habilita ---|N| PARALELO
+    NIVEL ---|1| r_tiene_tarifa
+    r_tiene_tarifa ---|N| TARIFA_NIVEL
+    GESTION ---|1| r_aplica_tarifa
+    r_aplica_tarifa ---|N| TARIFA_NIVEL
+
+    TUTOR ---|1| r_representa
+    r_representa ---|N| ESTUDIANTE
+    ESTUDIANTE ---|1| r_realiza
+    r_realiza ---|N| INSCRIPCION
+    PARALELO ---|1| r_asigna
+    r_asigna ---|N| INSCRIPCION
+    GESTION ---|1| r_enmarca
+    r_enmarca ---|N| INSCRIPCION
+
+    INSCRIPCION ---|1| r_genera
+    r_genera ---|N| CARGO_ESTUDIANTE
+    CONCEPTO_COBRO ---|1| r_tipifica
+    r_tipifica ---|N| CARGO_ESTUDIANTE
+    TUTOR ---|1| r_paga
+    r_paga ---|N| RECIBO
+    USUARIO ---|1| r_emite
+    r_emite ---|N| RECIBO
+    RECIBO ---|1| r_contiene
+    r_contiene ---|N| DETALLE_RECIBO
+    CARGO_ESTUDIANTE ---|1| r_se_abona_en
+    r_se_abona_en ---|N| DETALLE_RECIBO

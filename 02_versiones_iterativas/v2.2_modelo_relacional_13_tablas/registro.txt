@@ -1,0 +1,17 @@
+VERSIÓN v2.2 – Modelo Relacional Normalizado hasta 3FN (13 Tablas)
+HERRAMIENTA IA Google Gemini
+
+1. PROMPT  LO QUE SE PIDIÓ
+Traduce el Modelo ER de 13 entidades al Modelo Relacional en Tercera Forma Normal (3FN) con llaves PK, FK, restricciones UNIQUENOT NULL y tipos de datos de PostgreSQL, explicando cómo cumple 1FN, 2FN y 3FN.
+
+2. RESULTADO DE LA IA
+Generó el esquema relacional de 13 tablas (USUARIO, GESTION, NIVEL, GRADO, PARALELO, TARIFA_NIVEL, TUTOR, ESTUDIANTE, INSCRIPCION, CONCEPTO_COBRO, CARGO_ESTUDIANTE, RECIBO, DETALLE_RECIBO) y redactó la justificación formal de normalización
+- 1FN Sin grupos repetitivos (meses como filas en CARGO_ESTUDIANTE, hijos como filas en ESTUDIANTE).
+- 2FN Dependencia completa de claves compuestas naturales (ej. porcentaje_descuento depende de Estudiante + Gestión).
+- 3FN Eliminación de dependencias transitivas (datos del Tutor fuera de Estudiante; jerarquía Nivel - Grado - Paralelo separada).
+
+3. QUÉ SE RESCATÓ
+- Toda la estructura de 13 tablas, tipos NUMERIC(10,2) para dinero y la justificación teórica de 3FN para el informe.
+
+4. QUÉ SE DESCARTÓ  PENDIENTE
+- Tras la revisión con la docente, se indicó ampliar el alcance del proyecto (al ser un equipo de 2 personas) incorporando el módulo de Notas y Asistencias.

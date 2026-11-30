@@ -1,0 +1,15 @@
+VERSIÓN: v3.0 – Ampliación de Alcance: Módulo de Notas y Asistencias
+HERRAMIENTA IA: Google Gemini + Google Forms
+
+1. PROMPT / LO QUE SE PIDIÓ:
+"La docente nos dijo que, como somos dos personas trabajando, debemos hacer el proyecto más extenso agregando la parte de notas y asistencias. Dame las nuevas entidades, el ER y Relacional conectados sin problemas, y un prompt para Google Forms dirigido al Director."
+
+2. RESULTADO DE LA IA:
+Propuso un cuarto bloque funcional (G4: Notas y Asistencias) con 6 entidades nuevas (PERIODO, DOCENTE, MATERIA, ASIGNACION_MATERIA, CALIFICACION, ASISTENCIA) conectadas únicamente a GESTION, PARALELO, INSCRIPCION y USUARIO, además de un prompt de 10 preguntas para Google Forms.
+
+3. QUÉ SE RESCATÓ:
+- La integración modular sin duplicar estudiantes ni cursos.
+- El Cuestionario 2 respondido por el Director en Google Forms, confirmando: evaluación por 3 trimestres, escala 0–100 (mínima 51) desglosada en 4 dimensiones (Ser, Saber, Hacer, Decidir) en Primaria/Secundaria y literal en Inicial, recuperación dentro del trimestre, bloqueo de notas al cerrar trimestre por Dirección, asistencia tomada por cada docente en su materia y acumulación de atrasos equivalente a 1 falta solo para aviso a padres.
+
+4. QUÉ SE DESCARTÓ:
+- Se descartó el modelo simple de "una sola nota final por materia" tras confirmar en el formulario que el colegio califica desglosando las 4 dimensiones.

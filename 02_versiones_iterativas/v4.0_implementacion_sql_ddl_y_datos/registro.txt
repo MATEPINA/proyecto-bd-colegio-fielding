@@ -1,0 +1,17 @@
+VERSIÓN: v4.0 – Implementación en PostgreSQL (01_ddl.sql y 02_datos.sql)
+FECHA: 29/11/2026
+HERRAMIENTA IA: Google Gemini
+
+1. PROMPT / LO QUE SE PIDIÓ:
+"Verifica que no haya ninguna contradicción con los Excels y fotos reales antes de meter los datos, dame el script CREATE TABLE de las 19 tablas en PostgreSQL y luego todos los INSERT completos con los datos reales."
+
+2. RESULTADO DE LA IA:
+Entregó el script 01_ddl.sql con las 19 tablas (usando GENERATED ALWAYS AS IDENTITY, NUMERIC(10,2), llaves foráneas y CHECK) y el script 02_datos.sql poblado con la Gestión 2026, los 3 niveles, 14 cursos, familias con hermanos, alumnos retirados, recibo real con transferencia BNB, los 12 docentes reales, calificaciones por dimensiones y asistencias.
+
+3. QUÉ SE RESCATÓ:
+- Todo el esquema DDL de las 19 tablas y la carga transaccional (BEGIN ... COMMIT) con casos reales verificables del Colegio Fielding Bolivia.
+
+4. QUÉ SE CORRIGIÓ / VERIFICÓ ANTES DE EJECUTAR:
+- Se dejaron opcionales (NULL) las columnas TUTOR.ci, TUTOR.telefono, DOCENTE.ci y ESTUDIANTE.ci/fecha_nacimiento para no chocar con el alumno 'OYENTE' ni con tutores/docentes sin CI en los archivos reales.
+- Se aumentó cupo_maximo de 30 a 40 al verificar que 3RO SECUNDARIA tiene 37 estudiantes inscritos.
+- Se cambió el CHECK de porcentaje_descuento a BETWEEN 0 AND 100 para soportar el descuento especial del 4 % (Bs 758,40) comprobado en el recibo físico de Laila Astete.

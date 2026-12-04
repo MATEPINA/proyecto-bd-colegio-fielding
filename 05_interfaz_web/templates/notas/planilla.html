@@ -105,6 +105,9 @@
                                 <select name="literal_{{ f.id_inscripcion }}" {{ "disabled" if bloqueado }}
                                         class="w-full max-w-xs rounded-lg border border-hoja bg-hoja-claro/50 px-2 py-1.5 text-sm outline-none focus:border-verde focus:bg-white focus:ring-2 focus:ring-verde/20 disabled:opacity-70">
                                     <option value="">— Sin valoración —</option>
+                                    {% if f.valoracion_literal and f.valoracion_literal not in valoraciones %}
+                                    <option value="{{ f.valoracion_literal }}" {{ "selected" if elegido == f.valoracion_literal }}>{{ f.valoracion_literal }} (actual)</option>
+                                    {% endif %}
                                     {% for v in valoraciones %}<option {{ "selected" if elegido == v }}>{{ v }}</option>{% endfor %}
                                 </select>
                             </td>

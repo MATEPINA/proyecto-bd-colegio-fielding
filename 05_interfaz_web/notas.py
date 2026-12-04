@@ -74,31 +74,31 @@ SELECT_ASIGNACION = f"""
 
 
 def mis_asignaciones():
-    """Las materias que el usuario puede ver, con cuántos estudiantes y notas tienen."""
+    """
+    Las materias que el usuario puede ver, con cuántos estudiantes, notas (del
+    trimestre por defecto) y clases con asistencia tiene cada una.
+    TODO en UNA consulta: antes se hacía una consulta por materia y, con las 215
+    materias reales, la página de Dirección tardaba más de 20 segundos.
+    """
     condicion, parametros = _filtro_usuario()
-    filas = consultar_todos(
+    abierto = periodo_por_defecto()
+    return consultar_todos(
         f"""
-        SELECT * FROM ({SELECT_ASIGNACION} AND {condicion}) a
+        SELECT a.*,
+               (SELECT COUNT(*) FROM inscripcion i
+                 WHERE i.id_paralelo = a.id_paralelo AND i.estado = ANY(%s)) AS estudiantes,
+               (SELECT COUNT(*) FROM inscripcion i
+                  JOIN calificacion c ON c.id_inscripcion = i.id_inscripcion
+                 WHERE i.id_paralelo = a.id_paralelo AND i.estado = ANY(%s)
+                   AND c.id_asignacion = a.id_asignacion AND c.id_periodo = %s) AS con_nota,
+               COALESCE(x.clases, 0) AS clases
+        FROM ({SELECT_ASIGNACION} AND {condicion}) a
+        LEFT JOIN (SELECT id_asignacion, COUNT(DISTINCT fecha) AS clases
+                   FROM asistencia GROUP BY id_asignacion) x ON x.id_asignacion = a.id_asignacion
         ORDER BY a.id_nivel, a.numero_orden, a.curso, a.materia
         """,
-        parametros,
+        [list(EN_CURSO), list(EN_CURSO), abierto["id_periodo"] if abierto else None] + parametros,
     )
-    abierto = periodo_por_defecto()
-    for f in filas:
-        cuenta = consultar_uno(
-            """
-            SELECT COUNT(*) AS estudiantes,
-                   COUNT(c.id_calificacion) AS con_nota
-            FROM inscripcion i
-            LEFT JOIN calificacion c ON c.id_inscripcion = i.id_inscripcion
-                                    AND c.id_asignacion = %s AND c.id_periodo = %s
-            WHERE i.id_paralelo = %s AND i.estado = ANY(%s)
-            """,
-            (f["id_asignacion"], abierto["id_periodo"] if abierto else None,
-             f["id_paralelo"], list(EN_CURSO)),
-        )
-        f.update(cuenta)
-    return filas
 
 
 def obtener_asignacion(id_asignacion):
@@ -190,7 +190,9 @@ def calcular_notas(asignacion, filas, formulario):
                 if ya_tenia:
                     errores[ide] = f"{nombre}: una valoración ya registrada no se puede dejar vacía."
                 continue
-            if literal not in VALORACIONES_INICIAL:
+            # Se acepta uno de los 4 niveles, o dejar tal cual la frase que ya tenía
+            # (los cuadernos reales cargados traen frases descriptivas).
+            if literal not in VALORACIONES_INICIAL and literal != f["valoracion_literal"]:
                 errores[ide] = f"{nombre}: elige una valoración de la lista."
                 continue
             nueva = {"literal": literal, "notas": {campo: None for campo, _, _ in DIMENSIONES},
@@ -511,12 +513,7 @@ def guardar_asistencia(asignacion, fecha, id_periodo, cambios):
 @bp.route("/asistencia/")
 @rol_requerido("Direccion", "Docente")
 def asistencia():
-    asignaciones = mis_asignaciones()
-    for a in asignaciones:
-        a["clases"] = consultar_uno(
-            "SELECT COUNT(DISTINCT fecha) AS n FROM asistencia WHERE id_asignacion = %s",
-            (a["id_asignacion"],),
-        )["n"]
+    asignaciones = mis_asignaciones()   # ya trae "clases" (días con asistencia)
     return render_template("notas/asistencia_materias.html", asignaciones=asignaciones,
                            fecha=fecha_por_defecto())
 

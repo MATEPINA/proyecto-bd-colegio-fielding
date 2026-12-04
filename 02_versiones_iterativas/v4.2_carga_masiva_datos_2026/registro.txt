@@ -1,0 +1,19 @@
+VERSIÓN: v4.2 – Carga Masiva Completa de Datos Reales 2026 (02_datos_completos.sql)
+FECHA: 02/12/2026
+HERRAMIENTA IA: Claude Code + Google Gemini (como guía metodológica y apoyo de procesamiento)
+
+1. CONSULTA / ORIENTACIÓN SOLICITADA:
+"Necesitamos orientación para procesar de forma ordenada los 239 archivos Excel reales de la gestión 2026 del Colegio Fielding Bolivia (filiación, pagos, centralizadores y cuadernos pedagógicos), evitando duplicados y asegurando que el script SQL cumpla todas las restricciones NOT NULL, UNIQUE, CHECK y llaves foráneas de 01_ddl.sql."
+
+2. ORIENTACIÓN Y APOYO OBTENIDO:
+Se estructuró un flujo de extracción, normalización y verificación previa en Python antes de generar el script transaccional 02_datos_completos.sql (con TRUNCATE ... RESTART IDENTITY CASCADE seguido de inserciones ordenadas por jerarquía de llaves foráneas), cubriendo las 19 tablas del modelo.
+
+3. LO QUE SE CONSOLIDÓ Y VERIFICÓ:
+- La integración completa de los 14 cursos reales de la gestión 2026: 283 estudiantes, 218 tutores únicos, 3.330 cargos generados, 1.674 recibos, 2.640 detalles de pago, 25 docentes, 37 materias, 215 asignaciones, 11.528 calificaciones por dimensiones y 39.245 registros de asistencia.
+- El recálculo automático del orden de hermanos por tutor activo, detectando familias con un tercer hermano activo (como Ariana Gonzales Cuevas y Hector Choque Zeballos) y actualizando su descuento al 50 %.
+- El etiquetado explícito `-- [DATO COMPLETADO]` en los registros donde se completaron fechas de depósito faltantes (507 recibos usando la fecha de vencimiento) o tutores genéricos (3 alumnos presentes solo en planilla de pagos).
+
+4. PROBLEMAS DETECTADOS Y CORREGIDOS EN AUDITORÍA:
+- Rutas de Windows: Se corrigieron 36 carpetas del paquete original cuyos nombres terminaban en espacio en blanco, lo que impedía su lectura directa.
+- Deduplicación y limpieza: Se descartaron 32 archivos Excel idénticos byte a byte, 8 nombres incompletos aislados en un solo cuaderno y 2 filas basura ("APELLIDOS Y NOMBRES" y "SABRINA CARPENTER").
+- Restricciones de integridad: Se asignó NULL al CI de Manuel Campos Vargas (copiado por error del de su hermano Felipe en el padrón) para respetar la restricción UNIQUE, y se ajustaron las valoraciones literales de Inicial al límite de VARCHAR(40) definido en 01_ddl.sql.

@@ -1,16 +1,2 @@
 VERSIÓN: v1.1 – Formalización de Reglas de Negocio (RN01–RN27) y Requisitos
-HERRAMIENTA IA: Claude (Anthropic) + Google Gemini
-
-1. PROMPT / LO QUE SE PIDIÓ:
-"A partir de las 12 respuestas cerradas (P01–P12) y la pregunta abierta (PA) respondidas por el Director del Colegio Fielding Bolivia, redacta las reglas de negocio atómicas (RN), identifica ambigüedades (AMB) y deriva los requisitos funcionales (RF) trazados a cada pregunta."
-
-2. RESULTADO DE LA IA:
-Formalizó 27 Reglas de Negocio (RN01–RN27), 14 Ambigüedades documentadas con resolución provisional (AMB01–AMB14), 17 Requisitos Funcionales (RF01–RF17) y una Matriz de Trazabilidad completa.
-
-3. QUÉ SE RESCATÓ:
-- La separación histórica de montos por cuota (monto_base, descuento_hermano, descuento_anticipado, monto_final) para evitar que cambios de tarifas en años futuros alteren recibos pasados.
-- El aislamiento de parámetros pendientes (cupo máximo, día de vencimiento, monto de matrícula) como columnas configurables en las tablas.
-
-4. QUÉ SE DESCARTÓ / CORRIGIÓ:
-- En el primer borrador, el retiro de un estudiante anulaba sus cuotas (estado = 'Anulado') y se unían CI y RUDE en una sola columna (ci_rude).
-- Se rechazaron ambos puntos al contrastar literalmente con P02 ("se congela su cuenta y no se cobran meses posteriores") y P11 ("CI o RUDE"): se separaron las columnas ci y rude con restricción CHECK y se creó el estado 'No_Exigible' para congelar cuotas futuras sin borrar el historial pagado.
+HERRAMIENTA: No se uso IA.

@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   NUEVA INSCRIPCIÓN (Paso 6B) - en DOS pasos:
+     1. Formulario  → botón "Revisar"   (no guarda nada, solo calcula)
+     2. Revisión    → botón "Confirmar" (guarda inscripción + cuotas)
+
+   DATOS QUE RECIBE DESDE inscripciones.py (función nueva):
+     valores     = lo escrito en el formulario
+     errores     = {"campo": "mensaje", ...}
+     plan        = None en el paso 1; en el paso 2, todo lo calculado:
+                   estudiante, curso, fecha, mes_inicio, estado, orden_hermano,
+                   porcentaje, cuotas (lista), total
+     estudiantes = estudiantes que aún no están inscritos en la gestión
+     cursos      = cursos con cupo_maximo y ocupados
+     meses, estados
+   ========================================================================== #}
+
+{% block titulo %}Nueva inscripción{% endblock %}
+{% block encabezado %}Nueva inscripción{% endblock %}
+{% block subtitulo %}{{ "Revisa las cuotas antes de confirmar" if plan else "Inscribe a un estudiante en un curso de la gestión actual" }}{% endblock %}
+
+{% block contenido %}
+
+{% macro bs(monto) -%}
+    Bs {{ "{:,.2f}".format(monto or 0).replace(",", "X").replace(".", ",").replace("X", ".") }}
+{%- endmacro %}
+
+{% set estilo_campo = "w-full rounded-xl border bg-hoja-claro/50 px-3 py-2.5 text-sm outline-none transition focus:bg-white focus:ring-2" %}
+{% macro estilo(nombre) -%}
+    {{ estilo_campo }} {{ "border-red-400 bg-red-50/50 focus:ring-red-200" if errores.get(nombre) else "border-hoja focus:border-verde focus:ring-verde/20" }}
+{%- endmacro %}
+{% macro error(nombre) %}
+    {% if errores.get(nombre) %}
+        <p class="mt-1 flex items-center gap-1 text-xs text-red-600"><i data-lucide="circle-alert" class="h-3.5 w-3.5"></i> {{ errores[nombre] }}</p>
+    {% endif %}
+{% endmacro %}
+
+{% if errores %}
+<div class="mb-4 flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 shadow-sm">
+    <i data-lucide="circle-alert" class="mt-0.5 h-5 w-5 shrink-0"></i>
+    <div>
+        <p class="font-semibold">No se guardó nada. Revisa los datos marcados.</p>
+        {% if errores.general %}<p>{{ errores.general }}</p>{% endif %}
+    </div>
+</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('inscripciones.nueva') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+{% if not plan %}
+    {# ========================== PASO 1: FORMULARIO ========================== #}
+    <section class="rounded-3xl bg-white p-5 shadow-sm sm:p-6">
+        <h2 class="mb-4 flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-verde text-xs text-white">1</span> Datos de la inscripción
+        </h2>
+
+        {% if not estudiantes %}
+            <div class="rounded-2xl bg-sol-claro p-4 text-sm text-sol-oscuro">
+                <p class="font-semibold">Todos los estudiantes ya están inscritos en esta gestión.</p>
+                <p>Para inscribir a alguien nuevo, primero regístralo en
+                    <a href="{{ url_for('estudiantes.nuevo') }}" class="font-semibold underline">Estudiantes → Nuevo estudiante</a>.</p>
+            </div>
+        {% else %}
+        <div class="grid gap-4 md:grid-cols-2">
+            <label class="block md:col-span-2">
+                <span class="mb-1 block text-xs font-semibold text-tinta/70">Estudiante <span class="text-red-500">*</span></span>
+                <select name="id_estudiante" class="{{ estilo('id_estudiante') }}">
+                    <option value="">— Selecciona —</option>
+                    {% for e in estudiantes %}
+                        <option value="{{ e.id_estudiante }}" {{ "selected" if valores.get("id_estudiante") == e.id_estudiante | string }}>
+                            {{ e.nombre_completo }} (tutor: {{ e.tutor }})</option>
+                    {% endfor %}
+                </select>
+                <span class="mt-1 block text-xs text-tinta/50">Solo aparecen los que aún no están inscritos en esta gestión.</span>
+                {{ error("id_estudiante") }}
+            </label>
+
+            <label class="block md:col-span-2">
+                <span class="mb-1 block text-xs font-semibold text-tinta/70">Curso <span class="text-red-500">*</span></span>
+                <select name="id_paralelo" class="{{ estilo('id_paralelo') }}">
+                    <option value="">— Selecciona —</option>
+                    {% for c in cursos %}
+                        {% set lleno = c.ocupados >= c.cupo_maximo %}
+                        <option value="{{ c.id_paralelo }}" {{ "disabled" if lleno }}
+                                {{ "selected" if valores.get("id_paralelo") == c.id_paralelo | string }}>
+                            {{ c.nivel }} · {{ c.curso }} — {{ c.ocupados }}/{{ c.cupo_maximo }}{{ " (LLENO)" if lleno }}</option>
+                    {% endfor %}
+                </select>
+                {{ error("id_paralelo") }}
+            </label>
+
+            <label class="block">
+                <span class="mb-1 block text-xs font-semibold text-tinta/70">Fecha de inscripción <span class="text-red-500">*</span></span>
+                <input type="date" name="fecha_inscripcion" value="{{ valores.get('fecha_inscripcion', '') }}" class="{{ estilo('fecha_inscripcion') }}">
+                {{ error("fecha_inscripcion") }}
+            </label>
+
+            <label class="block">
+                <span class="mb-1 block text-xs font-semibold text-tinta/70">Empieza a pagar desde <span class="text-red-500">*</span></span>
+                <select name="mes_inicio" class="{{ estilo('mes_inicio') }}">
+                    {% for numero, nombre in meses.items() %}
+                        <option value="{{ numero }}" {{ "selected" if valores.get("mes_inicio") == numero | string }}>{{ nombre }}</option>
+                    {% endfor %}
+                </select>
+                <span class="mt-1 block text-xs text-tinta/50">Se generan mensualidades desde este mes hasta noviembre.</span>
+                {{ error("mes_inicio") }}
+            </label>
+
+            <div class="md:col-span-2">
+                <span class="mb-1 block text-xs font-semibold text-tinta/70">Tipo de inscripción</span>
+                <div class="flex max-w-sm gap-2">
+                    {% for e in estados %}
+                    <label class="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-hoja px-3 py-2.5 text-sm transition
+                                  has-[:checked]:border-verde has-[:checked]:bg-verde-claro has-[:checked]:font-semibold has-[:checked]:text-verde">
+                        <input type="radio" name="estado" value="{{ e }}" class="accent-verde" {{ "checked" if valores.get("estado", "Activo") == e }}>
+                        {{ e }}
+                    </label>
+                    {% endfor %}
+                </div>
+                {{ error("estado") }}
+            </div>
+        </div>
+
+        <p class="mt-5 flex items-start gap-2 rounded-2xl bg-hoja-claro p-3 text-xs text-tinta/70">
+            <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0 text-verde"></i>
+            El descuento por hermano se calcula solo (RN03): 1.er hijo 0 %, 2.º hijo 10 %, 3.º en adelante 50 %.
+            En el siguiente paso verás todas las cuotas antes de guardar.
+        </p>
+        {% endif %}
+    </section>
+
+    <div class="mt-4 flex justify-end gap-2">
+        <a href="{{ url_for('inscripciones.lista') }}" class="rounded-xl bg-white px-5 py-2.5 text-sm font-medium text-tinta/80 shadow-sm hover:text-tinta">Cancelar</a>
+        {% if estudiantes %}
+        <button type="submit" name="accion" value="revisar"
+                class="inline-flex items-center gap-2 rounded-xl bg-verde px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio">
+            Revisar cuotas <i data-lucide="arrow-right" class="h-4 w-4"></i>
+        </button>
+        {% endif %}
+    </div>
+
+{% else %}
+    {# ========================== PASO 2: REVISIÓN ========================== #}
+    {# Los datos viajan escondidos, pero al confirmar el servidor los vuelve a validar y recalcular. #}
+    {% for campo in ["id_estudiante", "id_paralelo", "fecha_inscripcion", "mes_inicio", "estado"] %}
+        <input type="hidden" name="{{ campo }}" value="{{ valores.get(campo, '') }}">
+    {% endfor %}
+
+    <div class="grid items-start gap-4 lg:grid-cols-3">
+        <section class="rounded-3xl bg-gradient-to-br from-verde to-verde-oscuro p-6 text-white shadow-lg">
+            <h2 class="mb-4 flex items-center gap-2 text-base font-semibold">
+                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-sol text-xs text-verde-oscuro">2</span> Resumen
+            </h2>
+            <p class="text-lg font-bold leading-tight">{{ plan.estudiante.nombre_completo }}</p>
+            <dl class="mt-4 space-y-2 text-sm">
+                <div class="flex justify-between gap-3"><dt class="text-white/70">Curso</dt><dd class="text-right font-medium">{{ plan.curso.curso }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-white/70">Gestión</dt><dd class="font-medium">{{ plan.gestion.anio }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-white/70">Fecha</dt><dd class="font-medium">{{ plan.fecha.strftime("%d/%m/%Y") }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-white/70">Tipo</dt><dd class="font-medium">{{ plan.estado }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-white/70">Hermano</dt><dd class="font-medium">{{ plan.orden_hermano }}.º hijo</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-white/70">Descuento</dt><dd class="font-bold text-sol">{{ "%g" | format(plan.porcentaje) }} %</dd></div>
+            </dl>
+            <div class="mt-5 rounded-2xl bg-white/10 p-4">
+                <p class="text-xs text-white/70">Total de la gestión ({{ plan.cuotas | length }} cuotas)</p>
+                <p class="text-2xl font-bold">{{ bs(plan.total) }}</p>
+            </div>
+        </section>
+
+        <section class="overflow-hidden rounded-3xl bg-white shadow-sm lg:col-span-2">
+            <h2 class="flex items-center gap-2 px-5 pt-5 text-base font-semibold text-verde-oscuro sm:px-6">
+                <i data-lucide="list-checks" class="h-5 w-5 text-verde"></i> Cuotas que se van a crear
+            </h2>
+            <div class="mt-3 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                        <tr>
+                            <th class="py-2.5 pl-5 pr-3 font-semibold sm:pl-6">Cuota</th>
+                            <th class="px-3 py-2.5 font-semibold">Vence</th>
+                            <th class="px-3 py-2.5 text-right font-semibold">Monto</th>
+                            <th class="px-3 py-2.5 text-right font-semibold">Descuento</th>
+                            <th class="py-2.5 pl-3 pr-5 text-right font-semibold sm:pr-6">A pagar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in plan.cuotas %}
+                        <tr class="border-t border-hoja-claro">
+                            <td class="py-2 pl-5 pr-3 sm:pl-6">{{ c.concepto }}{% if c.mes_numero %} <span class="text-tinta/60">· {{ meses[c.mes_numero] }}</span>{% endif %}</td>
+                            <td class="whitespace-nowrap px-3 py-2">{{ c.fecha_vencimiento.strftime("%d/%m/%Y") }}</td>
+                            <td class="whitespace-nowrap px-3 py-2 text-right">{{ bs(c.monto_base) }}</td>
+                            <td class="whitespace-nowrap px-3 py-2 text-right text-tinta/60">{{ "− " ~ bs(c.descuento_hermano) if c.descuento_hermano else "—" }}</td>
+                            <td class="whitespace-nowrap py-2 pl-3 pr-5 text-right font-semibold sm:pr-6">{{ bs(c.monto_final) }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr class="border-t-2 border-hoja bg-hoja-claro/50">
+                            <td colspan="4" class="py-3 pl-5 pr-3 text-right font-semibold sm:pl-6">Total</td>
+                            <td class="whitespace-nowrap py-3 pl-3 pr-5 text-right text-base font-bold text-verde sm:pr-6">{{ bs(plan.total) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+        <p class="mr-auto text-xs text-tinta/60">Al confirmar se guardan la inscripción y sus {{ plan.cuotas | length }} cuotas en la base de datos.</p>
+        <button type="submit" name="accion" value="corregir"
+                class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-medium text-tinta/80 shadow-sm hover:text-tinta">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i> Corregir datos
+        </button>
+        <button type="submit" name="accion" value="confirmar" id="boton-confirmar"
+                class="inline-flex items-center gap-2 rounded-xl bg-verde px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio">
+            <i data-lucide="check" class="h-4 w-4"></i> Confirmar inscripción
+        </button>
+    </div>
+{% endif %}
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Evitar doble clic en "Confirmar": se desactiva DESPUÉS de enviarse
+    // (si se desactivara antes, el navegador no enviaría accion=confirmar).
+    const confirmar = document.getElementById('boton-confirmar');
+    if (confirmar) {
+        confirmar.form.addEventListener('submit', (evento) => {
+            if (evento.submitter === confirmar) setTimeout(() => { confirmar.disabled = true; }, 0);
+        });
+    }
+</script>
+{% endblock %}

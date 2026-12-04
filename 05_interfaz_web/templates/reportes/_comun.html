@@ -1,0 +1,51 @@
+{# ==========================================================================
+   PIEZAS COMUNES DE LOS REPORTES (Paso 10) - se importan con:
+       {% import "reportes/_comun.html" as comun with context %}
+
+   comun.estilo_impresion()  → al imprimir oculta el menú, el encabezado y los filtros
+   comun.acciones()          → botones Volver, Imprimir y Descargar CSV (con los mismos filtros)
+   ========================================================================== #}
+
+{% macro estilo_impresion() %}
+<style>
+    @media print {
+        #menu-lateral, #fondo-menu, header, .no-imprimir { display: none !important; }
+        body { background: white !important; }
+        main { padding: 0 !important; }
+        .tarjeta { box-shadow: none !important; border: 1px solid #ddd; }
+        @page { size: A4; margin: 12mm; }
+    }
+</style>
+{% endmacro %}
+
+{% macro acciones(csv=true) %}
+<div class="no-imprimir mb-4 flex flex-wrap items-center gap-2">
+    <a href="{{ url_for('reportes.inicio') }}"
+       class="inline-flex items-center gap-1 rounded-xl bg-white px-3 py-2 text-sm font-medium text-tinta/80 shadow-sm transition hover:text-verde">
+        <i data-lucide="arrow-left" class="h-4 w-4"></i> Reportes
+    </a>
+    <span class="flex-1"></span>
+    <button type="button" onclick="window.print()"
+            class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-verde shadow-sm transition hover:bg-verde-claro">
+        <i data-lucide="printer" class="h-4 w-4"></i> Imprimir
+    </button>
+    {% if csv %}
+    <a href="{{ url_for(request.endpoint, formato='csv', **request.args.to_dict()) }}"
+       class="inline-flex items-center gap-2 rounded-xl bg-verde px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio">
+        <i data-lucide="file-spreadsheet" class="h-4 w-4"></i> Descargar CSV
+    </a>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{# Lista desplegable de cursos agrupada por nivel #}
+{% macro select_curso(cursos, elegido, vacio="Todos los cursos") %}
+<select name="curso" class="rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2 text-sm outline-none focus:border-verde">
+    <option value="">{{ vacio }}</option>
+    {% for nivel, lista in cursos | groupby("nivel") %}
+    <optgroup label="{{ nivel }}">
+        {% for c in lista %}<option value="{{ c.curso }}" {{ "selected" if c.curso == elegido }}>{{ c.curso }}</option>{% endfor %}
+    </optgroup>
+    {% endfor %}
+</select>
+{% endmacro %}

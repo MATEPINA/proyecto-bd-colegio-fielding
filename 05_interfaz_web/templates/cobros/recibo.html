@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+{# ==========================================================================
+   RECIBO IMPRIMIBLE (Paso 7A)
+   Página SUELTA (no usa base.html) para que al imprimir salga solo el recibo,
+   sin el menú lateral. Lo que tiene la clase "print:hidden" no se imprime.
+
+   DATOS QUE RECIBE DESDE cobros.py (función recibo):
+     recibo   = numero_recibo, fecha_emision, metodo_pago, total_recibo,
+                observacion, tutor, ci_tutor, telefono, cajero
+     detalles = cada cuota pagada: estudiante, curso, gestion, concepto,
+                mes_numero, monto_final, monto_abonado
+     meses
+   ========================================================================== #}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recibo {{ recibo.numero_recibo }} · Colegio Fielding Bolivia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ url_for('static', filename='js/tailwind.config.js') }}"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @page { size: A5 landscape; margin: 10mm; }
+        @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+    </style>
+</head>
+{% macro bs(monto) -%}
+    Bs {{ "{:,.2f}".format(monto or 0).replace(",", "X").replace(".", ",").replace("X", ".") }}
+{%- endmacro %}
+<body class="min-h-screen bg-hoja-claro p-4 font-sans text-tinta print:bg-white print:p-0">
+
+    {# --------- Barra de acciones (NO se imprime) --------- #}
+    <div class="mx-auto mb-4 flex max-w-3xl flex-wrap items-center gap-2 print:hidden">
+        <a href="{{ url_for('cobros.caja') }}"
+           class="inline-flex items-center gap-1 rounded-xl bg-white px-3 py-2 text-sm font-medium text-tinta/80 shadow-sm hover:text-verde">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i> Volver a caja
+        </a>
+        <a href="{{ url_for('cobros.caja', tutor=recibo.id_tutor) }}"
+           class="inline-flex items-center gap-1 rounded-xl bg-white px-3 py-2 text-sm font-medium text-tinta/80 shadow-sm hover:text-verde">
+            <i data-lucide="wallet" class="h-4 w-4"></i> Otro cobro a este tutor
+        </a>
+        <button onclick="window.print()"
+                class="ml-auto inline-flex items-center gap-2 rounded-xl bg-verde px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-verde-medio">
+            <i data-lucide="printer" class="h-4 w-4"></i> Imprimir
+        </button>
+    </div>
+
+    {# Aviso de "Recibo registrado" que envía Flask (NO se imprime) #}
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% for categoria, texto in mensajes %}
+        <div class="mx-auto mb-4 max-w-3xl rounded-2xl px-4 py-3 text-sm shadow-sm print:hidden
+                    {{ 'bg-red-50 text-red-700' if categoria == 'error' else 'bg-verde-claro text-verde-oscuro' }}">{{ texto }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    {# ------------------------- EL RECIBO ------------------------- #}
+    <article class="mx-auto max-w-3xl overflow-hidden rounded-3xl bg-white shadow-sm print:max-w-none print:rounded-none print:shadow-none">
+        <header class="flex flex-wrap items-center gap-4 border-b-4 border-sol bg-verde px-6 py-4 text-white">
+            <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}" alt="Logo"
+                 class="h-16 w-16 rounded-2xl bg-white object-contain p-1">
+            <div class="flex-1">
+                <p class="text-lg font-bold leading-tight">Colegio Fielding Bolivia</p>
+                <p class="text-xs text-white/80">Recibo de pago · Caja</p>
+            </div>
+            <div class="text-right">
+                <p class="text-[11px] uppercase tracking-wider text-white/70">Recibo Nº</p>
+                <p class="text-xl font-bold text-sol">{{ recibo.numero_recibo }}</p>
+            </div>
+        </header>
+
+        <div class="grid gap-x-6 gap-y-1 px-6 py-4 text-sm sm:grid-cols-2">
+            <p><span class="text-tinta/60">Recibí de:</span> <b>{{ recibo.tutor }}</b></p>
+            <p class="sm:text-right"><span class="text-tinta/60">Fecha:</span> <b>{{ recibo.fecha_emision | fecha_hora }}</b></p>
+            <p><span class="text-tinta/60">CI:</span> {{ recibo.ci_tutor or "—" }}{% if recibo.telefono %} · <span class="text-tinta/60">Tel.:</span> {{ recibo.telefono }}{% endif %}</p>
+            <p class="sm:text-right"><span class="text-tinta/60">Método de pago:</span> <b>{{ recibo.metodo_pago }}</b></p>
+        </div>
+
+        <table class="w-full text-left text-sm">
+            <thead class="bg-hoja-claro text-xs uppercase tracking-wider text-tinta/60">
+                <tr>
+                    <th class="py-2 pl-6 pr-3 font-semibold">Estudiante</th>
+                    <th class="px-3 py-2 font-semibold">Concepto</th>
+                    <th class="px-3 py-2 text-right font-semibold">Valor cuota</th>
+                    <th class="py-2 pl-3 pr-6 text-right font-semibold">Pagado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in detalles %}
+                <tr class="border-b border-hoja-claro">
+                    <td class="py-2 pl-6 pr-3">
+                        {{ d.estudiante }}
+                        <span class="block text-xs text-tinta/60">{{ d.curso }} · {{ d.gestion }}</span>
+                    </td>
+                    <td class="px-3 py-2">
+                        {{ d.concepto }}{% if d.mes_numero %} · {{ meses.get(d.mes_numero) }}{% endif %}
+                        {% if d.monto_abonado < d.monto_final %}<span class="block text-xs text-sol-oscuro">Abono parcial</span>{% endif %}
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-2 text-right text-tinta/60">{{ bs(d.monto_final) }}</td>
+                    <td class="whitespace-nowrap py-2 pl-3 pr-6 text-right font-semibold">{{ bs(d.monto_abonado) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="px-6 py-4 text-center text-tinta/60">Este recibo no tiene detalle registrado.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="flex flex-wrap items-end justify-between gap-4 px-6 py-4">
+            <div class="min-w-0 flex-1 text-sm">
+                <p class="text-tinta/60">Son:</p>
+                <p class="font-semibold">{{ recibo.total_recibo | en_letras }}</p>
+                {% if recibo.observacion %}
+                <p class="mt-2 text-xs"><span class="text-tinta/60">Observación:</span> {{ recibo.observacion }}</p>
+                {% endif %}
+            </div>
+            <div class="rounded-2xl bg-verde-claro px-5 py-3 text-right">
+                <p class="text-xs text-verde">TOTAL</p>
+                <p class="text-2xl font-bold text-verde-oscuro">{{ bs(recibo.total_recibo) }}</p>
+            </div>
+        </div>
+
+        <footer class="grid grid-cols-2 gap-10 px-10 pb-6 pt-10 text-center text-xs text-tinta/60">
+            <div class="border-t border-tinta/40 pt-1">Recibí conforme<br><b class="text-tinta">{{ recibo.cajero }}</b></div>
+            <div class="border-t border-tinta/40 pt-1">Entregué conforme<br><b class="text-tinta">{{ recibo.tutor }}</b></div>
+        </footer>
+    </article>
+
+    <script>lucide.createIcons();</script>
+</body>
+</html>

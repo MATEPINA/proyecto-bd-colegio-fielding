@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   ASISTENCIA (Paso 9B) - elegir la materia
+
+   DATOS QUE RECIBE DESDE notas.py (función asistencia):
+     asignaciones = materias que el usuario PUEDE ver (el docente solo las suyas),
+                    con estudiantes y clases (días con asistencia registrada)
+     fecha        = fecha sugerida para tomar asistencia
+   ========================================================================== #}
+
+{% block titulo %}Asistencia{% endblock %}
+{% block encabezado %}Asistencia{% endblock %}
+{% block subtitulo %}{{ "Elige una de tus materias para tomar lista" if usuario.rol == "Docente" else "Todas las materias de la gestión actual" }}{% endblock %}
+
+{% block contenido %}
+<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {% for a in asignaciones %}
+    <a href="{{ url_for('notas.lista_de_asistencia', id_asignacion=a.id_asignacion, fecha=fecha.isoformat()) }}"
+       class="group rounded-3xl bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+        <div class="flex items-start gap-3">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-verde text-white">
+                <i data-lucide="calendar-check" class="h-5 w-5"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold leading-tight text-verde-oscuro group-hover:text-verde">{{ a.materia }}</p>
+                <p class="text-sm text-tinta/60">{{ a.curso }} · {{ a.sigla }}</p>
+                {% if usuario.rol != "Docente" %}<p class="mt-1 truncate text-xs text-tinta/50">{{ a.docente }}</p>{% endif %}
+            </div>
+        </div>
+        <div class="mt-4 flex items-center justify-between text-xs text-tinta/70">
+            <span><b>{{ a.estudiantes }}</b> estudiante(s)</span>
+            <span><b>{{ a.clases }}</b> clase(s) registrada(s)</span>
+        </div>
+    </a>
+    {% else %}
+    <div class="rounded-3xl bg-white p-8 text-center text-sm text-tinta/60 shadow-sm sm:col-span-2 xl:col-span-3">
+        {{ "Todavía no tienes materias asignadas en esta gestión. Consulta con Dirección." if usuario.rol == "Docente" else "No hay materias asignadas en la gestión actual." }}
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

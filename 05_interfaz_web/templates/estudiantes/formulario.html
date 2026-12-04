@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   FORMULARIO DE ESTUDIANTE (Paso 5C) - sirve para REGISTRAR y para EDITAR
+
+   DATOS QUE RECIBE DESDE estudiantes.py (_mostrar_formulario):
+     valores       = lo que se muestra en cada campo (vacío, de la BD o lo
+                     que el usuario escribió si hubo errores)
+     errores       = {"nombre_completo": "El nombre es obligatorio.", ...}
+     tutores       = lista de tutores registrados
+     parentescos   = ["Madre", "Padre", ...]
+     id_estudiante = None al registrar; el número al editar
+
+   OJO: las validaciones de aquí (required, maxlength...) son solo una AYUDA
+   para el usuario. La validación de verdad está en Python (validar_formulario),
+   porque cualquiera podría saltarse las del navegador.
+   ========================================================================== #}
+
+{% set editando = id_estudiante is not none %}
+{% block titulo %}{{ "Editar estudiante" if editando else "Nuevo estudiante" }}{% endblock %}
+{% block encabezado %}{{ "Editar estudiante" if editando else "Registrar estudiante" }}{% endblock %}
+{% block subtitulo %}Los campos con * son obligatorios{% endblock %}
+
+{% block contenido %}
+
+{# ----------------------------- MACROS ----------------------------- #}
+{% set estilo_campo = "w-full rounded-xl border bg-hoja-claro/50 px-3 py-2.5 text-sm outline-none transition focus:bg-white focus:ring-2" %}
+{% set estilo_ok = "border-hoja focus:border-verde focus:ring-verde/20" %}
+{% set estilo_error = "border-red-400 bg-red-50/50 focus:border-red-500 focus:ring-red-200" %}
+
+{# Mensaje de error debajo de un campo #}
+{% macro error(nombre) %}
+    {% if errores.get(nombre) %}
+        <p class="mt-1 flex items-center gap-1 text-xs text-red-600">
+            <i data-lucide="circle-alert" class="h-3.5 w-3.5"></i> {{ errores[nombre] }}
+        </p>
+    {% endif %}
+{% endmacro %}
+
+{# Un campo de texto con su etiqueta y su posible error #}
+{% macro campo(nombre, etiqueta, tipo="text", maximo=None, obligatorio=False, ayuda="", clases="") %}
+    <label class="block {{ clases }}">
+        <span class="mb-1 block text-xs font-semibold text-tinta/70">{{ etiqueta }}{% if obligatorio %} <span class="text-red-500">*</span>{% endif %}</span>
+        <input type="{{ tipo }}" name="{{ nombre }}" value="{{ valores.get(nombre, '') }}"
+               {% if maximo %}maxlength="{{ maximo }}"{% endif %} {% if obligatorio %}required{% endif %}
+               class="{{ estilo_campo }} {{ estilo_error if errores.get(nombre) else estilo_ok }}">
+        {% if ayuda %}<span class="mt-1 block text-xs text-tinta/50">{{ ayuda }}</span>{% endif %}
+        {{ error(nombre) }}
+    </label>
+{% endmacro %}
+
+
+{# Error general (por ejemplo, si la base de datos rechazó un dato repetido) #}
+{% if errores %}
+<div class="mb-4 flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 shadow-sm">
+    <i data-lucide="circle-alert" class="mt-0.5 h-5 w-5 shrink-0"></i>
+    <div>
+        <p class="font-semibold">No se guardó nada. Revisa los campos marcados en rojo.</p>
+        {% if errores.general %}<p>{{ errores.general }}</p>{% endif %}
+    </div>
+</div>
+{% endif %}
+
+<form method="post" novalidate
+      action="{{ url_for('estudiantes.editar', id_estudiante=id_estudiante) if editando else url_for('estudiantes.nuevo') }}">
+    {# Token CSRF (ver seguridad.py): sin esto el formulario se rechaza #}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="grid items-start gap-4 lg:grid-cols-3">
+
+        {# ===================== DATOS DEL ESTUDIANTE ===================== #}
+        <section class="rounded-3xl bg-white p-5 shadow-sm sm:p-6 lg:col-span-2">
+            <h2 class="mb-4 flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+                <i data-lucide="id-card" class="h-5 w-5 text-verde"></i> Datos del estudiante
+            </h2>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                {{ campo("nombre_completo", "Nombre completo", maximo=120, obligatorio=True,
+                         ayuda="Apellidos y nombres. Se guarda en MAYÚSCULAS.", clases="sm:col-span-2") }}
+
+                {# Género #}
+                <div>
+                    <span class="mb-1 block text-xs font-semibold text-tinta/70">Género</span>
+                    <div class="flex gap-2">
+                        {% for codigo, texto in [("M", "Masculino"), ("F", "Femenino")] %}
+                        <label class="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition
+                                      has-[:checked]:border-verde has-[:checked]:bg-verde-claro has-[:checked]:font-semibold has-[:checked]:text-verde
+                                      {{ 'border-red-400' if errores.get('genero') else 'border-hoja' }}">
+                            <input type="radio" name="genero" value="{{ codigo }}" class="accent-verde"
+                                   {{ "checked" if valores.get("genero") == codigo }}>
+                            {{ texto }}
+                        </label>
+                        {% endfor %}
+                    </div>
+                    {{ error("genero") }}
+                </div>
+
+                {{ campo("fecha_nacimiento", "Fecha de nacimiento", tipo="date") }}
+                {{ campo("ci", "CI", maximo=25, ayuda="Ej.: 14364984 CH") }}
+                {{ campo("rude", "RUDE", maximo=30, ayuda="Solo números.") }}
+                {{ campo("lugar_nacimiento", "Lugar de nacimiento", maximo=60) }}
+                {{ campo("direccion_actual", "Dirección actual", maximo=200) }}
+            </div>
+        </section>
+
+        {# ===================== TUTOR ===================== #}
+        <section class="rounded-3xl bg-white p-5 shadow-sm sm:p-6">
+            <h2 class="mb-4 flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+                <i data-lucide="user-round" class="h-5 w-5 text-verde"></i> Tutor <span class="text-red-500">*</span>
+            </h2>
+
+            {# Dos opciones: elegir un tutor que ya existe o registrar uno nuevo #}
+            {% set modo = valores.get("tutor_modo", "existente") %}
+            <div class="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-hoja-claro p-1 text-sm">
+                {% for codigo, texto in [("existente", "Tutor registrado"), ("nuevo", "Tutor nuevo")] %}
+                <label class="cursor-pointer rounded-lg px-2 py-2 text-center transition
+                              has-[:checked]:bg-white has-[:checked]:font-semibold has-[:checked]:text-verde has-[:checked]:shadow-sm">
+                    <input type="radio" name="tutor_modo" value="{{ codigo }}" class="sr-only"
+                           {{ "checked" if modo == codigo }}>
+                    {{ texto }}
+                </label>
+                {% endfor %}
+            </div>
+
+            {# Opción 1: tutor ya registrado #}
+            <div id="tutor-existente" class="{{ 'hidden' if modo == 'nuevo' }}">
+                <label class="block">
+                    <span class="mb-1 block text-xs font-semibold text-tinta/70">Elige al tutor</span>
+                    <select name="id_tutor"
+                            class="{{ estilo_campo }} {{ estilo_error if errores.get('id_tutor') else estilo_ok }}">
+                        <option value="">— Selecciona —</option>
+                        {% for t in tutores %}
+                        <option value="{{ t.id_tutor }}" {{ "selected" if valores.get("id_tutor") == t.id_tutor | string }}>
+                            {{ t.nombre_completo }} ({{ t.parentesco or "Tutor" }}{{ ", " ~ t.telefono if t.telefono }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                    {{ error("id_tutor") }}
+                </label>
+                <p class="mt-3 text-xs text-tinta/50">Si sus hermanos ya estudian aquí, elige al mismo tutor.</p>
+            </div>
+
+            {# Opción 2: tutor nuevo (se guarda junto con el estudiante) #}
+            <div id="tutor-nuevo" class="{{ 'hidden' if modo != 'nuevo' }} space-y-4">
+                {{ campo("tutor_nombre", "Nombre del tutor", maximo=120, obligatorio=True) }}
+                <label class="block">
+                    <span class="mb-1 block text-xs font-semibold text-tinta/70">Parentesco</span>
+                    <select name="tutor_parentesco"
+                            class="{{ estilo_campo }} {{ estilo_error if errores.get('tutor_parentesco') else estilo_ok }}">
+                        {% for p in parentescos %}
+                        <option value="{{ p }}" {{ "selected" if valores.get("tutor_parentesco", "Madre") == p }}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                    {{ error("tutor_parentesco") }}
+                </label>
+                {{ campo("tutor_ci", "CI del tutor", maximo=25) }}
+                {{ campo("tutor_telefono", "Teléfono", tipo="tel", maximo=50, ayuda="Puedes poner dos: 77111709-77111708") }}
+            </div>
+        </section>
+    </div>
+
+    {# ===================== BOTONES ===================== #}
+    <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+        <a href="{{ url_for('estudiantes.ficha', id_estudiante=id_estudiante) if editando else url_for('estudiantes.lista') }}"
+           class="rounded-xl bg-white px-5 py-2.5 text-sm font-medium text-tinta/80 shadow-sm transition hover:text-tinta">
+            Cancelar
+        </a>
+        <button type="submit" id="boton-guardar"
+                class="inline-flex items-center gap-2 rounded-xl bg-verde px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio disabled:opacity-60">
+            <i data-lucide="save" class="h-4 w-4"></i>
+            {{ "Guardar cambios" if editando else "Registrar estudiante" }}
+        </button>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Mostrar la parte del tutor que corresponde a la opción elegida
+    const cajaExistente = document.getElementById('tutor-existente');
+    const cajaNuevo = document.getElementById('tutor-nuevo');
+    document.querySelectorAll('input[name="tutor_modo"]').forEach(opcion => {
+        opcion.addEventListener('change', () => {
+            const esNuevo = opcion.value === 'nuevo';
+            cajaNuevo.classList.toggle('hidden', !esNuevo);
+            cajaExistente.classList.toggle('hidden', esNuevo);
+        });
+    });
+
+    // La fecha de nacimiento no puede ser futura (ayuda visual en el calendario)
+    document.querySelector('input[name="fecha_nacimiento"]').max = new Date().toISOString().slice(0, 10);
+
+    // Evitar doble envío: al guardar, el botón se desactiva
+    // (OJO: el primer form POST de la página es el de "Cerrar sesión"; por eso usamos .form del botón)
+    document.getElementById('boton-guardar').form.addEventListener('submit', () => {
+        document.getElementById('boton-guardar').disabled = true;
+    });
+</script>
+{% endblock %}

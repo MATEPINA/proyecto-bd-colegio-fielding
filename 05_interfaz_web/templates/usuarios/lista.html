@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   USUARIOS (Paso 11B) - solo Dirección
+   DATOS: usuarios (id_usuario, nombre_completo, username, rol, activo, id_docente, tiene_clave)
+          sin_cuenta (docentes sin usuario), q, rol, estado, roles, columna (¿existe usuario.activo?)
+   Aquí NO se crean cuentas ni se cambian contraseñas: solo Activar / Desactivar.
+   ========================================================================== #}
+
+{% block titulo %}Usuarios{% endblock %}
+{% block encabezado %}Usuarios{% endblock %}
+{% block subtitulo %}Cuentas del sistema · activar o desactivar el acceso{% endblock %}
+
+{% block contenido %}
+{% if not columna %}
+<div class="mb-4 flex items-start gap-3 rounded-2xl bg-sol-claro px-4 py-3 text-sm text-sol-oscuro shadow-sm">
+    <i data-lucide="database" class="mt-0.5 h-5 w-5 shrink-0"></i>
+    <p>Para poder activar o desactivar cuentas, primero ejecuta <b>04_sql_postgresql/07_usuario_activo.sql</b> en pgAdmin
+       (con copia de seguridad). Mientras tanto, todas las cuentas cuentan como activas.</p>
+</div>
+{% endif %}
+
+<div class="grid items-start gap-4 xl:grid-cols-3">
+    <section class="overflow-hidden rounded-3xl bg-white shadow-sm xl:col-span-2">
+        <form method="get" class="flex flex-wrap items-center gap-2 p-4">
+            <div class="relative min-w-[12rem] flex-1">
+                <i data-lucide="search" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta/40"></i>
+                <input name="q" value="{{ q }}" placeholder="Nombre o username"
+                       class="w-full rounded-xl border border-hoja bg-hoja-claro/50 py-2 pl-9 pr-3 text-sm outline-none focus:border-verde">
+            </div>
+            <select name="rol" class="rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2 text-sm outline-none focus:border-verde">
+                <option value="">Todos los roles</option>
+                {% for clave, texto in roles.items() %}<option value="{{ clave }}" {{ "selected" if clave == rol }}>{{ texto }}</option>{% endfor %}
+            </select>
+            <select name="estado" class="rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2 text-sm outline-none focus:border-verde">
+                <option value="">Activas y desactivadas</option>
+                <option value="activas" {{ "selected" if estado == "activas" }}>Solo activas</option>
+                <option value="desactivadas" {{ "selected" if estado == "desactivadas" }}>Solo desactivadas</option>
+            </select>
+            <button class="rounded-xl bg-verde px-4 py-2 text-sm font-semibold text-white hover:bg-verde-medio">Filtrar</button>
+        </form>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                    <tr>
+                        <th class="py-2.5 pl-5 pr-3 font-semibold">Cuenta</th>
+                        <th class="px-3 py-2.5 font-semibold">Rol</th>
+                        <th class="px-3 py-2.5 font-semibold">Estado</th>
+                        <th class="py-2.5 pl-3 pr-5 text-right font-semibold">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                    {% set soy_yo = u.id_usuario == usuario.id_usuario %}
+                    <tr class="border-t border-hoja-claro {{ 'bg-hoja-claro/40 text-tinta/50' if not u.activo }}">
+                        <td class="py-2.5 pl-5 pr-3">
+                            <p class="font-medium">{{ u.nombre_completo }}{% if soy_yo %} <span class="text-xs text-verde">(tú)</span>{% endif %}</p>
+                            <p class="font-mono text-xs text-tinta/60">{{ u.username }}</p>
+                            {% if not u.tiene_clave %}<p class="text-[11px] text-sol-oscuro">Sin contraseña válida: aún no puede entrar</p>{% endif %}
+                        </td>
+                        <td class="px-3 py-2.5">
+                            {{ roles.get(u.rol, u.rol) }}
+                            {% if u.id_docente %}<a href="{{ url_for('academico.docente', id_docente=u.id_docente) }}" class="block text-[11px] text-verde hover:underline">Ver ficha docente</a>{% endif %}
+                        </td>
+                        <td class="px-3 py-2.5">
+                            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ 'bg-verde-claro text-verde' if u.activo else 'bg-red-50 text-red-600' }}">
+                                {{ "Activa" if u.activo else "Desactivada" }}</span>
+                        </td>
+                        <td class="py-2.5 pl-3 pr-5 text-right">
+                            {% if soy_yo %}
+                            <span class="text-xs text-tinta/40">—</span>
+                            {% else %}
+                            <form method="post" action="{{ url_for('usuarios.estado_usuario', id_usuario=u.id_usuario) }}"
+                                  onsubmit="return confirm('{{ ('¿Desactivar la cuenta ' ~ u.username ~ '? Ya no podrá entrar al sistema.') if u.activo else ('¿Activar la cuenta ' ~ u.username ~ '?') }}')">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="accion" value="{{ 'desactivar' if u.activo else 'activar' }}">
+                                <input type="hidden" name="volver" value="{{ request.full_path }}">
+                                <button {{ "disabled" if not columna }}
+                                        class="rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40
+                                               {{ 'bg-red-50 text-red-600 hover:bg-red-100' if u.activo else 'bg-verde-claro text-verde hover:brightness-95' }}">
+                                    {{ "Desactivar" if u.activo else "Activar" }}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="px-6 py-10 text-center text-tinta/60">No hay cuentas con esos filtros.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <aside class="space-y-4">
+        <section class="rounded-3xl bg-white p-5 shadow-sm">
+            <h2 class="flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+                <i data-lucide="user-x" class="h-5 w-5 text-verde"></i> Docentes sin cuenta ({{ sin_cuenta | length }})
+            </h2>
+            {% if sin_cuenta %}
+            <ul class="mt-3 space-y-1 text-sm">
+                {% for d in sin_cuenta %}
+                <li><a href="{{ url_for('academico.docente', id_docente=d.id_docente) }}" class="hover:text-verde">{{ d.nombre_completo }}</a></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="mt-2 text-sm text-tinta/60">Todos los docentes tienen cuenta.</p>
+            {% endif %}
+        </section>
+        <section class="rounded-3xl bg-hoja-claro/70 p-5 text-xs leading-relaxed text-tinta/70">
+            <p class="mb-1 flex items-center gap-1 font-semibold text-verde-oscuro"><i data-lucide="info" class="h-4 w-4"></i> ¿Cómo se crean las cuentas?</p>
+            <p>No se crean desde el sitio. En Visual Studio (Ver → Terminal):</p>
+            <p class="my-1 rounded-lg bg-white px-2 py-1 font-mono">env\Scripts\python crear_cuentas_docentes.py</p>
+            <p>Para cambiar la contraseña de una cuenta: <span class="font-mono">asignar_contrasena.py</span>.</p>
+            <p class="mt-1">Desactivar no borra nada: sus notas, asistencias y recibos se conservan.</p>
+        </section>
+    </aside>
+</div>
+{% endblock %}

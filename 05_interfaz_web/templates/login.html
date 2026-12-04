@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar sesión · Colegio Fielding Bolivia</title>
+
+    {# Tailwind + los colores del colegio (archivo compartido en static/js) #}
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ url_for('static', filename='js/tailwind.config.js') }}"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+{# ==========================================================================
+   login.html - Pantalla de ingreso.
+   NO usa base.html porque aquí todavía no hay usuario ni menú.
+   Recibe desde auth.py:  username (para no tener que escribirlo de nuevo)
+   ========================================================================== #}
+<body class="min-h-screen bg-hoja-claro font-sans text-tinta">
+<div class="flex min-h-screen">
+
+    {# ---------- Lado izquierdo: bienvenida (se oculta en celulares) ---------- #}
+    <section class="relative hidden w-1/2 overflow-hidden bg-gradient-to-br from-verde via-verde-medio to-verde-oscuro p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        {# Círculos decorativos: los "soles" amarillos del árbol #}
+        <div class="absolute -right-16 top-24 h-64 w-64 rounded-full bg-sol/20"></div>
+        <div class="absolute right-40 top-10 h-24 w-24 rounded-full bg-sol/30"></div>
+        <div class="absolute -bottom-20 -left-10 h-72 w-72 rounded-full bg-white/5"></div>
+
+        <div class="relative flex items-center gap-2 text-sm font-semibold text-sol">
+            <i data-lucide="sprout" class="h-5 w-5"></i> Colegio Fielding Bolivia
+        </div>
+
+        <div class="relative max-w-md">
+            <h1 class="text-4xl font-bold leading-tight">Sistema de Gestión Académica, Inscripciones y Cobros</h1>
+            <p class="mt-4 text-white/80">Un solo lugar para el personal del colegio: estudiantes, cobros, calificaciones y asistencia.</p>
+
+            <ul class="mt-8 space-y-3 text-sm">
+                <li class="flex items-center gap-3"><span class="rounded-lg bg-white/10 p-2"><i data-lucide="landmark" class="h-4 w-4 text-sol"></i></span> Dirección: visión general del colegio</li>
+                <li class="flex items-center gap-3"><span class="rounded-lg bg-white/10 p-2"><i data-lucide="wallet" class="h-4 w-4 text-sol"></i></span> Secretaría / Caja: inscripciones y cobros</li>
+                <li class="flex items-center gap-3"><span class="rounded-lg bg-white/10 p-2"><i data-lucide="book-open" class="h-4 w-4 text-sol"></i></span> Docentes: calificaciones y asistencia</li>
+            </ul>
+        </div>
+
+        <p class="relative text-xs text-white/50">Acceso exclusivo para el personal autorizado.</p>
+    </section>
+
+    {# ---------- Lado derecho: formulario ---------- #}
+    <main class="flex w-full items-center justify-center p-6 lg:w-1/2">
+        <div class="w-full max-w-sm">
+
+            <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}"
+                 alt="Logo Colegio Fielding Bolivia"
+                 class="mx-auto h-40 w-auto rounded-3xl mix-blend-multiply">
+
+            <h2 class="mt-4 text-center text-2xl font-bold text-verde-oscuro">Iniciar sesión</h2>
+            <p class="mt-1 text-center text-sm text-tinta/70">Ingresa con tu usuario del colegio</p>
+
+            {# Mensajes enviados por auth.py con flash() #}
+            {% with mensajes = get_flashed_messages(with_categories=true) %}
+                {% for categoria, texto in mensajes %}
+                    <div class="mt-5 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm
+                                {{ 'bg-red-50 text-red-700' if categoria == 'error' else 'bg-verde-claro text-verde-oscuro' }}"
+                         role="alert">
+                        <i data-lucide="{{ 'circle-alert' if categoria == 'error' else 'circle-check' }}" class="h-4 w-4 shrink-0"></i>
+                        {{ texto }}
+                    </div>
+                {% endfor %}
+            {% endwith %}
+
+            {# method="post": los datos viajan "dentro" de la petición, no en la URL #}
+            <form method="post" action="{{ url_for('auth.login') }}" class="mt-6 space-y-4">
+                {# Token CSRF escondido (ver seguridad.py) #}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div>
+                    <label for="username" class="mb-1 block text-sm font-medium">Usuario</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-tinta/40"></i>
+                        <input id="username" name="username" type="text" value="{{ username }}"
+                               required autofocus autocomplete="username" placeholder="ej. andrea.alcons"
+                               class="w-full rounded-xl border border-hoja bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-verde focus:ring-2 focus:ring-verde/20">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="contrasena" class="mb-1 block text-sm font-medium">Contraseña</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-tinta/40"></i>
+                        <input id="contrasena" name="contrasena" type="password"
+                               required autocomplete="current-password" placeholder="••••••••"
+                               class="w-full rounded-xl border border-hoja bg-white py-2.5 pl-10 pr-11 text-sm outline-none transition focus:border-verde focus:ring-2 focus:ring-verde/20">
+                        {# Botón para mostrar u ocultar la contraseña #}
+                        <button type="button" id="ver-contrasena" aria-label="Mostrar contraseña"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-tinta/50 transition hover:bg-hoja-claro hover:text-verde">
+                            <i data-lucide="eye" class="h-5 w-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit"
+                        class="flex w-full items-center justify-center gap-2 rounded-xl bg-verde py-3 text-sm font-semibold text-white shadow-lg shadow-verde/30 transition hover:bg-verde-medio">
+                    Ingresar <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                </button>
+            </form>
+
+            <p class="mt-6 text-center text-xs text-tinta/60">¿Olvidaste tu contraseña? Comunícate con Dirección.</p>
+        </div>
+    </main>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    // Mostrar / ocultar la contraseña: cambia el campo entre "password" y "text"
+    const campoContrasena = document.getElementById('contrasena');
+    const botonVer = document.getElementById('ver-contrasena');
+    botonVer.addEventListener('click', () => {
+        const oculta = campoContrasena.type === 'password';
+        campoContrasena.type = oculta ? 'text' : 'password';
+        botonVer.setAttribute('aria-label', oculta ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        botonVer.innerHTML = `<i data-lucide="${oculta ? 'eye-off' : 'eye'}" class="h-5 w-5"></i>`;
+        lucide.createIcons();
+    });
+</script>
+</body>
+</html>

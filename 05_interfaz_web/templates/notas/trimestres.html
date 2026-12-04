@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   TRIMESTRES (Paso 9C) - solo Dirección: cerrar y reabrir (RN10)
+
+   DATOS QUE RECIBE DESDE notas.py (función trimestres):
+     trimestres = id_periodo, nombre, numero_periodo, fecha_inicio, fecha_fin,
+                  estado ('Abierto' | 'Cerrado'), notas, asistencias
+   ========================================================================== #}
+
+{% block titulo %}Trimestres{% endblock %}
+{% block encabezado %}Trimestres{% endblock %}
+{% block subtitulo %}Abrir y cerrar los trimestres de la gestión actual (RN10){% endblock %}
+
+{% block contenido %}
+<div class="grid gap-4 md:grid-cols-3">
+    {% for t in trimestres %}
+    {% set abierto = t.estado == "Abierto" %}
+    <section class="flex flex-col rounded-3xl p-5 shadow-sm sm:p-6 {{ 'bg-white ring-2 ring-verde' if abierto else 'bg-white' }}">
+        <div class="flex items-start justify-between gap-2">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-tinta/50">Trimestre {{ t.numero_periodo }}</p>
+                <h2 class="text-lg font-bold text-verde-oscuro">{{ t.nombre }}</h2>
+            </div>
+            <span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold {{ 'bg-verde-claro text-verde' if abierto else 'bg-red-50 text-red-600' }}">
+                <i data-lucide="{{ 'lock-open' if abierto else 'lock' }}" class="h-3.5 w-3.5"></i> {{ t.estado }}
+            </span>
+        </div>
+        <p class="mt-2 flex items-center gap-1.5 text-sm text-tinta/70">
+            <i data-lucide="calendar-range" class="h-4 w-4 text-verde"></i> {{ t.fecha_inicio | fecha }} – {{ t.fecha_fin | fecha }}
+        </p>
+        <div class="mt-4 grid grid-cols-2 gap-2">
+            <div class="rounded-2xl bg-hoja-claro p-3">
+                <p class="text-xs text-tinta/60">Notas</p>
+                <p class="text-xl font-bold text-verde-oscuro">{{ t.notas }}</p>
+            </div>
+            <div class="rounded-2xl bg-hoja-claro p-3">
+                <p class="text-xs text-tinta/60">Asistencias</p>
+                <p class="text-xl font-bold text-verde-oscuro">{{ t.asistencias }}</p>
+            </div>
+        </div>
+        <p class="mt-4 flex-1 text-xs text-tinta/60">
+            {{ "Los docentes pueden registrar y corregir notas y asistencia." if abierto
+               else "Solo lectura: nadie puede modificar notas ni asistencia de este trimestre." }}
+        </p>
+        <form method="post" action="{{ url_for('notas.cambiar_estado_trimestre', id_periodo=t.id_periodo) }}" class="form-estado mt-4"
+              data-mensaje="{{ ('¿Cerrar el ' ~ t.nombre ~ '? Las notas y asistencias quedarán de solo lectura.') if abierto
+                               else ('¿Reabrir el ' ~ t.nombre ~ '? Los docentes podrán volver a modificar sus notas y asistencias.') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="accion" value="{{ 'cerrar' if abierto else 'abrir' }}">
+            <button type="submit"
+                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition
+                           {{ 'bg-red-600 text-white hover:bg-red-700' if abierto else 'bg-sol text-verde-oscuro hover:brightness-95' }}">
+                <i data-lucide="{{ 'lock' if abierto else 'lock-open' }}" class="h-4 w-4"></i>
+                {{ "Cerrar trimestre" if abierto else "Reabrir trimestre" }}
+            </button>
+        </form>
+    </section>
+    {% else %}
+    <p class="rounded-3xl bg-white p-8 text-center text-sm text-tinta/60 shadow-sm md:col-span-3">No hay trimestres registrados en la gestión activa.</p>
+    {% endfor %}
+</div>
+
+<p class="mt-4 flex items-start gap-2 rounded-2xl bg-white p-4 text-xs text-tinta/70 shadow-sm">
+    <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0 text-verde"></i>
+    Para corregir una nota de un trimestre cerrado: reábrelo, pide al docente (o corrige tú) la nota y vuelve a cerrarlo.
+    Cerrar o reabrir no borra ningún dato.
+</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Confirmación antes de cerrar o reabrir
+    document.querySelectorAll('.form-estado').forEach((f) => {
+        f.addEventListener('submit', (e) => { if (!confirm(f.dataset.mensaje)) e.preventDefault(); });
+    });
+</script>
+{% endblock %}

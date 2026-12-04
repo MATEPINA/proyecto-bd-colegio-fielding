@@ -1,0 +1,504 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   CAJA - COBRAR (Paso 7A). Una página, tres momentos:
+     A. Sin tutor elegido   → buscador de tutores (solo lectura)
+     B. Tutor elegido       → marcar cuotas / extras / método → "Revisar"
+     C. Revisión (plan)     → "Confirmar cobro" (aquí SÍ se guarda)
+
+   DATOS QUE RECIBE DESDE cobros.py (función caja):
+     A: tutor=None, q, tutores (con hijos y deuda)
+     B y C: tutor, grupos (cuotas por estudiante), valores, errores, plan,
+            elegidas {id_cargo: "monto"}, extras [..], hijos, conceptos,
+            metodos, meses, ahora ("2026-12-03T17:30")
+   ========================================================================== #}
+
+{% block titulo %}Cobros{% endblock %}
+{% block encabezado %}Caja · Cobros{% endblock %}
+{% block subtitulo %}
+    {%- if not tutor %}Busca al tutor que viene a pagar
+    {%- elif plan %}Revisa el recibo antes de confirmar
+    {%- else %}Marca las cuotas que paga hoy (en orden, de la más antigua a la más nueva){% endif -%}
+{% endblock %}
+
+{% block contenido %}
+{% macro bs(monto) -%}
+    Bs {{ "{:,.2f}".format(monto or 0).replace(",", "X").replace(".", ",").replace("X", ".") }}
+{%- endmacro %}
+{% macro etiqueta(estado) %}
+    {% set colores = {"Pagado": "bg-verde-claro text-verde", "Parcial": "bg-sol-claro text-sol-oscuro",
+                      "Pendiente": "bg-sky-50 text-sky-700", "Atrasado": "bg-red-50 text-red-600"} %}
+    <span class="inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ colores.get(estado, 'bg-hoja-claro') }}">{{ estado }}</span>
+{% endmacro %}
+{% set estilo_campo = "w-full rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2 text-sm outline-none transition focus:border-verde focus:bg-white focus:ring-2 focus:ring-verde/20" %}
+
+{% if not tutor %}
+{# ============================ A. BUSCAR TUTOR ============================ #}
+<section class="rounded-3xl bg-white p-5 shadow-sm sm:p-6">
+    <form method="get" class="flex flex-wrap items-center gap-3">
+        <span class="relative min-w-[16rem] flex-1">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta/50"></i>
+            <input type="search" name="q" value="{{ q }}" maxlength="60" autofocus
+                   placeholder="Nombre o CI del tutor, o nombre de un hijo…"
+                   class="{{ estilo_campo }} py-2.5 pl-9">
+        </span>
+        <button class="rounded-xl bg-verde px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-verde-medio">Buscar</button>
+        {% if q %}<a href="{{ url_for('cobros.caja') }}" class="rounded-xl bg-hoja-claro px-3 py-2.5 text-sm text-tinta/70 hover:bg-hoja">Limpiar</a>{% endif %}
+    </form>
+    <p class="mt-3 text-xs text-tinta/60">
+        {{ "Resultados para «" ~ q ~ "»" if q else "Sin búsqueda se muestran primero los tutores que más deben." }}
+    </p>
+
+    <ul class="mt-4 grid gap-3 md:grid-cols-2">
+        {% for t in tutores %}
+        <li>
+            <a href="{{ url_for('cobros.caja', tutor=t.id_tutor) }}"
+               class="flex items-center gap-4 rounded-2xl border border-hoja-claro bg-hoja-claro/40 p-4 transition hover:border-verde hover:bg-verde-claro/60 hover:shadow-md">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-verde text-white">
+                    <i data-lucide="user-round" class="h-5 w-5"></i>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate font-semibold text-verde-oscuro">{{ t.nombre_completo }}</span>
+                    <span class="block truncate text-xs text-tinta/60">CI {{ t.ci or "—" }} · Hijos: {{ t.hijos or "ninguno" }}</span>
+                </span>
+                <span class="shrink-0 text-right">
+                    <span class="block text-[11px] text-tinta/50">Debe</span>
+                    <span class="block font-bold {{ 'text-red-600' if t.deuda > 0 else 'text-verde' }}">{{ bs(t.deuda) }}</span>
+                </span>
+            </a>
+        </li>
+        {% else %}
+        <li class="rounded-2xl bg-hoja-claro p-6 text-center text-sm text-tinta/60 md:col-span-2">No se encontró ningún tutor con esa búsqueda.</li>
+        {% endfor %}
+    </ul>
+</section>
+
+{% else %}
+{# ===================== Cabecera común: el tutor elegido ===================== #}
+<div class="mb-4 flex flex-wrap items-center gap-3">
+    <a href="{{ url_for('cobros.caja') }}"
+       class="inline-flex items-center gap-1 rounded-xl bg-white px-3 py-2 text-sm font-medium text-tinta/80 shadow-sm transition hover:text-verde">
+        <i data-lucide="arrow-left" class="h-4 w-4"></i> Cambiar tutor
+    </a>
+    <div class="flex items-center gap-3 rounded-2xl bg-white px-4 py-2 shadow-sm">
+        <i data-lucide="user-round" class="h-5 w-5 text-verde"></i>
+        <p class="text-sm"><b class="text-verde-oscuro">{{ tutor.nombre_completo }}</b>
+            <span class="text-tinta/60">· {{ tutor.parentesco or "Tutor" }} · CI {{ tutor.ci or "—" }}{% if tutor.telefono %} · {{ tutor.telefono }}{% endif %}</span></p>
+    </div>
+</div>
+
+{% if errores %}
+<div class="mb-4 flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 shadow-sm">
+    <i data-lucide="circle-alert" class="mt-0.5 h-5 w-5 shrink-0"></i>
+    <div>
+        <p class="font-semibold">No se guardó nada. Revisa esto:</p>
+        <ul class="list-disc pl-5">{% for mensaje in errores.values() %}<li>{{ mensaje }}</li>{% endfor %}</ul>
+    </div>
+</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('cobros.caja') }}" id="form-cobro">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tutor" value="{{ tutor.id_tutor }}">
+
+{% if not plan %}
+{# ======================= B. ELEGIR QUÉ SE PAGA ======================= #}
+{# Una fila de "extra" (se usa para las ya escritas y como molde para JS) #}
+{% macro fila_extra(ex) %}
+    <div class="fila-extra grid items-end gap-2 rounded-2xl bg-hoja-claro/50 p-3 sm:grid-cols-[1fr_1fr_8rem_auto]">
+        <label class="block">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Estudiante</span>
+            <select name="extra_estudiante" class="{{ estilo_campo }}">
+                <option value="">— Elige —</option>
+                {% for h in hijos %}<option value="{{ h.id_estudiante }}" {{ "selected" if ex.id_estudiante == h.id_estudiante | string }}>{{ h.nombre_completo }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Concepto</span>
+            <select name="extra_concepto" class="concepto-extra {{ estilo_campo }}">
+                <option value="" data-monto="">— Elige —</option>
+                {% for c in conceptos %}<option value="{{ c.id_concepto }}" data-monto="{{ '%.2f' | format(c.monto_referencial) }}" {{ "selected" if ex.id_concepto == c.id_concepto | string }}>{{ c.nombre }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Monto Bs</span>
+            <input name="extra_monto" value="{{ ex.monto or '' }}" inputmode="decimal" class="monto-extra {{ estilo_campo }} text-right">
+        </label>
+        <button type="button" class="quitar-extra rounded-xl p-2 text-tinta/50 transition hover:bg-red-50 hover:text-red-600" title="Quitar">
+            <i data-lucide="trash-2" class="h-5 w-5"></i>
+        </button>
+    </div>
+{% endmacro %}
+
+<div class="grid items-start gap-4 lg:grid-cols-3">
+    <div class="space-y-4 lg:col-span-2">
+        {# ---------------- Cuotas pendientes por estudiante ---------------- #}
+        {% for grupo in grupos %}
+        <section class="overflow-hidden rounded-3xl bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-5 pt-5 sm:px-6">
+                <h2 class="flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+                    <i data-lucide="graduation-cap" class="h-5 w-5 text-verde"></i> {{ grupo.estudiante }}
+                    <span class="text-sm font-normal text-tinta/60">· {{ grupo.curso }}</span>
+                </h2>
+                <a href="{{ url_for('estudiantes.ficha', id_estudiante=grupo.id_estudiante) }}" class="text-xs font-medium text-verde hover:underline">Ver ficha</a>
+            </div>
+            <div class="mt-3 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                        <tr>
+                            <th class="w-10 py-2.5 pl-5 pr-2 sm:pl-6"></th>
+                            <th class="px-3 py-2.5 font-semibold">Cuota</th>
+                            <th class="px-3 py-2.5 font-semibold">Vence</th>
+                            <th class="px-3 py-2.5 text-right font-semibold">Saldo</th>
+                            <th class="w-36 py-2.5 pl-3 pr-5 text-right font-semibold sm:pr-6">Paga hoy (Bs)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in grupo.cuotas %}
+                        {% set marcada = c.id_cargo in elegidas %}
+                        <tr class="fila-cuota border-t border-hoja-claro transition" data-estudiante="{{ c.id_estudiante }}"
+                            data-orden="{{ '' if c.orden is none else c.orden }}" data-saldo="{{ '%.2f' | format(c.saldo_pendiente) }}">
+                            <td class="py-2.5 pl-5 pr-2 sm:pl-6">
+                                <input type="checkbox" name="cargo" value="{{ c.id_cargo }}" {{ "checked" if marcada }}
+                                       class="h-4 w-4 cursor-pointer accent-verde" aria-label="Pagar {{ c.nombre }}">
+                            </td>
+                            <td class="px-3 py-2.5">
+                                {{ c.concepto }}{% if c.mes_numero %} <span class="text-tinta/60">· {{ meses[c.mes_numero] }}</span>{% endif %}
+                                <span class="text-xs text-tinta/50">{{ c.gestion }}</span>
+                                {% if c.orden is none %}<span class="ml-1 rounded-full bg-hoja-claro px-2 py-0.5 text-[11px] text-tinta/60">extra</span>{% endif %}
+                                {% if c.estado == "Parcial" %}<span class="ml-1">{{ etiqueta("Parcial") }}</span>{% endif %}
+                            </td>
+                            <td class="whitespace-nowrap px-3 py-2.5">
+                                {{ c.fecha_vencimiento | fecha }}
+                                {% if c.vencida %}<span class="ml-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">Vencida</span>{% endif %}
+                            </td>
+                            <td class="whitespace-nowrap px-3 py-2.5 text-right font-medium {{ 'text-red-600' if c.vencida }}">{{ bs(c.saldo_pendiente) }}</td>
+                            <td class="py-2 pl-3 pr-5 sm:pr-6">
+                                <input name="monto_{{ c.id_cargo }}" value="{{ elegidas.get(c.id_cargo, '') }}" inputmode="decimal"
+                                       {{ "disabled" if not marcada }} placeholder="—"
+                                       class="monto-cuota w-full rounded-lg border px-2 py-1.5 text-right text-sm outline-none read-only:bg-hoja-claro read-only:text-tinta/60 disabled:border-transparent disabled:bg-transparent
+                                              {{ 'border-red-400 bg-red-50' if errores.get('monto_' ~ c.id_cargo) else 'border-hoja focus:border-verde focus:ring-2 focus:ring-verde/20' }}">
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% else %}
+        <section class="rounded-3xl bg-white p-8 text-center shadow-sm">
+            <i data-lucide="badge-check" class="mx-auto h-10 w-10 text-verde"></i>
+            <p class="mt-2 font-semibold text-verde-oscuro">Este tutor no tiene cuotas pendientes.</p>
+            <p class="text-sm text-tinta/60">Igual puedes cobrarle un extra (agenda, seguro, certificado…).</p>
+        </section>
+        {% endfor %}
+
+        {# ---------------------------- Extras ---------------------------- #}
+        <section class="rounded-3xl bg-white p-5 shadow-sm sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+                    <i data-lucide="package-plus" class="h-5 w-5 text-verde"></i> Extras
+                </h2>
+                {% if hijos %}
+                <button type="button" id="agregar-extra"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-sol px-3 py-1.5 text-sm font-semibold text-verde-oscuro shadow-sm transition hover:brightness-95 disabled:opacity-40">
+                    <i data-lucide="plus" class="h-4 w-4"></i> Agregar extra
+                </button>
+                {% endif %}
+            </div>
+            {% if hijos %}
+                <div id="lista-extras" class="mt-3 space-y-2">
+                    {% for ex in extras %}{{ fila_extra(ex) }}{% endfor %}
+                </div>
+                <p class="mt-2 text-xs text-tinta/60">Se crea el cargo y se paga completo en este mismo recibo.</p>
+                <template id="molde-extra">{{ fila_extra({}) }}</template>
+            {% else %}
+                <p class="mt-2 text-sm text-tinta/60">Ningún hijo de este tutor está inscrito en la gestión actual.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    {# ------------------------- Panel de pago ------------------------- #}
+    <aside class="rounded-3xl bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-4">
+        <h2 class="flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+            <i data-lucide="wallet" class="h-5 w-5 text-verde"></i> Pago
+        </h2>
+
+        <div class="mt-4 rounded-2xl bg-gradient-to-br from-verde to-verde-oscuro p-4 text-white">
+            <p class="text-xs text-white/70">Total a cobrar</p>
+            <p id="total" class="text-2xl font-bold">Bs 0,00</p>
+        </div>
+
+        <p class="mb-1 mt-4 text-xs font-semibold text-tinta/70">Método de pago <span class="text-red-500">*</span></p>
+        <div class="grid grid-cols-3 gap-2">
+            {% for m in metodos %}
+            <label class="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-hoja px-2 py-2 text-xs transition
+                          has-[:checked]:border-verde has-[:checked]:bg-verde-claro has-[:checked]:font-semibold has-[:checked]:text-verde">
+                <input type="radio" name="metodo_pago" value="{{ m }}" class="sr-only" {{ "checked" if valores.get("metodo_pago") == m }}>
+                <i data-lucide="{{ {'Efectivo': 'banknote', 'QR': 'qr-code', 'Transferencia': 'landmark'}[m] }}" class="h-5 w-5"></i> {{ m }}
+            </label>
+            {% endfor %}
+        </div>
+
+        <label class="mt-4 flex cursor-pointer items-start gap-2 rounded-xl bg-hoja-claro p-3 text-sm">
+            <input type="checkbox" name="fecha_pasada" value="1" id="fecha-pasada" class="mt-0.5 h-4 w-4 accent-verde"
+                   {{ "checked" if valores.get("fecha_pasada") == "1" }}>
+            <span><b>Recibo en papel con fecha pasada</b>
+                <span class="block text-xs text-tinta/60">Para transcribir un pago que ya se hizo. Si no lo marcas, se usa la hora actual de Bolivia.</span></span>
+        </label>
+        <label id="caja-fecha" class="mt-2 block {{ '' if valores.get('fecha_pasada') == '1' else 'hidden' }}">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Fecha y hora del recibo en papel <span class="text-red-500">*</span></span>
+            <input type="datetime-local" name="fecha_emision" value="{{ valores.get('fecha_emision', '') }}" max="{{ ahora }}"
+                   class="{{ estilo_campo }} {{ 'border-red-400 bg-red-50' if errores.get('fecha_emision') }}">
+        </label>
+
+        <label class="mt-4 block">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Observación
+                <span id="obs-obligatoria" class="font-normal text-red-500 {{ '' if valores.get('fecha_pasada') == '1' else 'hidden' }}">(obligatoria con fecha pasada)</span></span>
+            <textarea name="observacion" rows="2" maxlength="200" placeholder="Ej. Nº de operación QR, recibo en papel Nº 123…"
+                      class="{{ estilo_campo }} {{ 'border-red-400 bg-red-50' if errores.get('observacion') }}">{{ valores.get('observacion', '') }}</textarea>
+        </label>
+
+        <button type="submit" name="accion" value="revisar"
+                class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-verde px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio">
+            Revisar recibo <i data-lucide="arrow-right" class="h-4 w-4"></i>
+        </button>
+        <p class="mt-3 flex items-start gap-2 text-xs text-tinta/60">
+            <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0 text-verde"></i>
+            El pago es en orden: al marcar una cuota se marcan también las anteriores del mismo estudiante. Solo la última puede ser un abono parcial.
+        </p>
+    </aside>
+</div>
+
+{% else %}
+{# ========================== C. REVISIÓN ========================== #}
+{# Todo lo elegido viaja escondido; al confirmar, el servidor lo vuelve a validar y recalcular. #}
+{% for clave, valor in valores.items(multi=True) if clave not in ("csrf_token", "accion", "tutor") %}
+    <input type="hidden" name="{{ clave }}" value="{{ valor }}">
+{% endfor %}
+
+<div class="grid items-start gap-4 lg:grid-cols-3">
+    <section class="overflow-hidden rounded-3xl bg-white shadow-sm lg:col-span-2">
+        <h2 class="flex items-center gap-2 px-5 pt-5 text-base font-semibold text-verde-oscuro sm:px-6">
+            <i data-lucide="list-checks" class="h-5 w-5 text-verde"></i> Detalle del recibo
+        </h2>
+        <div class="mt-3 overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                    <tr>
+                        <th class="py-2.5 pl-5 pr-3 font-semibold sm:pl-6">Estudiante / cuota</th>
+                        <th class="px-3 py-2.5 text-right font-semibold">Saldo</th>
+                        <th class="px-3 py-2.5 text-right font-semibold">Paga</th>
+                        <th class="px-3 py-2.5 text-right font-semibold">Queda</th>
+                        <th class="py-2.5 pl-3 pr-5 font-semibold sm:pr-6">Quedará</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for i in plan["items"] %}
+                    <tr class="border-t border-hoja-claro">
+                        <td class="py-2.5 pl-5 pr-3 sm:pl-6">
+                            <p class="font-medium">{{ i.estudiante }}</p>
+                            <p class="text-xs text-tinta/60">{{ i.nombre }}</p>
+                        </td>
+                        <td class="whitespace-nowrap px-3 py-2.5 text-right">{{ bs(i.saldo_pendiente) }}</td>
+                        <td class="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-verde">{{ bs(i.abono) }}</td>
+                        <td class="whitespace-nowrap px-3 py-2.5 text-right {{ 'text-sol-oscuro' if i.queda else 'text-tinta/40' }}">{{ bs(i.queda) }}</td>
+                        <td class="py-2.5 pl-3 pr-5 sm:pr-6">{{ etiqueta(i.estado_nuevo) }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% for e in plan.extras %}
+                    <tr class="border-t border-hoja-claro">
+                        <td class="py-2.5 pl-5 pr-3 sm:pl-6">
+                            <p class="font-medium">{{ e.estudiante }}</p>
+                            <p class="text-xs text-tinta/60">{{ e.concepto }} <span class="rounded-full bg-sol-claro px-2 py-0.5 text-[11px] text-sol-oscuro">extra nuevo</span></p>
+                        </td>
+                        <td class="px-3 py-2.5 text-right text-tinta/40">—</td>
+                        <td class="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-verde">{{ bs(e.monto) }}</td>
+                        <td class="px-3 py-2.5 text-right text-tinta/40">{{ bs(0) }}</td>
+                        <td class="py-2.5 pl-3 pr-5 sm:pr-6">{{ etiqueta("Pagado") }}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr class="border-t-2 border-hoja bg-hoja-claro/50">
+                        <td colspan="2" class="py-3 pl-5 pr-3 text-right font-semibold sm:pl-6">Total</td>
+                        <td class="whitespace-nowrap px-3 py-3 text-right text-base font-bold text-verde">{{ bs(plan.total) }}</td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <aside class="rounded-3xl bg-gradient-to-br from-verde to-verde-oscuro p-6 text-white shadow-lg">
+        <p class="text-xs text-white/70">Total del recibo</p>
+        <p class="text-3xl font-bold">{{ bs(plan.total) }}</p>
+        <p class="mt-1 text-[11px] leading-tight text-white/70">{{ plan.total | en_letras }}</p>
+        <dl class="mt-5 space-y-2 text-sm">
+            <div class="flex justify-between gap-3"><dt class="text-white/70">Tutor</dt><dd class="text-right font-medium">{{ tutor.nombre_completo }}</dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-white/70">Método</dt><dd class="font-medium">{{ plan.metodo_pago }}</dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-white/70">Fecha</dt>
+                <dd class="text-right font-medium">{{ plan.fecha | fecha_hora if plan.fecha_pasada else "Ahora (hora de Bolivia)" }}
+                    {% if plan.fecha_pasada %}<span class="mt-1 block rounded-full bg-sol px-2 py-0.5 text-[11px] font-semibold text-verde-oscuro">fecha pasada</span>{% endif %}</dd></div>
+            {% if plan.observacion %}
+            <div><dt class="text-white/70">Observación</dt><dd class="mt-1 rounded-xl bg-white/10 p-2 text-xs">{{ plan.observacion }}</dd></div>
+            {% endif %}
+        </dl>
+
+        {% if plan.metodo_pago == "Efectivo" %}
+        {# Ayuda para el cambio: solo se calcula en pantalla, NO se guarda #}
+        <div class="mt-5 rounded-2xl bg-white/10 p-3 text-sm">
+            <label class="flex items-center justify-between gap-2">
+                <span class="text-white/80">Paga con Bs</span>
+                <input id="paga-con" inputmode="decimal" class="w-28 rounded-lg bg-white px-2 py-1 text-right text-tinta outline-none" data-total="{{ '%.2f' | format(plan.total) }}">
+            </label>
+            <p class="mt-2 flex justify-between"><span class="text-white/80">Cambio</span><b id="cambio" class="text-sol">—</b></p>
+        </div>
+        {% endif %}
+    </aside>
+</div>
+
+<div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+    <p class="mr-auto text-xs text-tinta/60">Al confirmar se guardan el recibo, su detalle y los nuevos saldos, todo junto.</p>
+    <button type="submit" name="accion" value="corregir"
+            class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-medium text-tinta/80 shadow-sm hover:text-tinta">
+        <i data-lucide="arrow-left" class="h-4 w-4"></i> Corregir
+    </button>
+    <button type="submit" name="accion" value="confirmar" id="boton-confirmar"
+            class="inline-flex items-center gap-2 rounded-xl bg-verde px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio">
+        <i data-lucide="check" class="h-4 w-4"></i> Confirmar cobro
+    </button>
+</div>
+{% endif %}
+</form>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Convierte "1.234,50" o "250.5" en número (o 0 si está vacío)
+    const aNumero = (texto) => {
+        texto = (texto || '').trim().replace(/\s/g, '');
+        if (texto.includes(',')) texto = texto.replace(/\./g, '').replace(',', '.');
+        const n = parseFloat(texto);
+        return isNaN(n) ? 0 : n;
+    };
+    const formatoBs = (n) => 'Bs ' + n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // ---------------- B. Elegir cuotas ----------------
+    const formulario = document.getElementById('form-cobro');
+    const filas = [...document.querySelectorAll('.fila-cuota')];
+
+    if (filas.length || document.getElementById('lista-extras')) {
+        const totalEl = document.getElementById('total');
+
+        function recalcularTotal() {
+            let total = 0;
+            filas.forEach((f) => { if (f.querySelector('[name="cargo"]').checked) total += aNumero(f.querySelector('.monto-cuota').value); });
+            document.querySelectorAll('.monto-extra').forEach((m) => { total += aNumero(m.value); });
+            totalEl.textContent = formatoBs(total);
+        }
+
+        // Cuotas EN ORDEN de un estudiante (los extras ya existentes no tienen orden)
+        const enOrden = (idEstudiante) =>
+            filas.filter((f) => f.dataset.estudiante === idEstudiante && f.dataset.orden !== '');
+
+        // Marca todas hasta la posición "ultima"; las anteriores se pagan completas
+        // (solo lectura) y solo la última se puede editar para un abono parcial.
+        function dibujar(lista, ultima) {
+            lista.forEach((f, i) => {
+                const caja = f.querySelector('[name="cargo"]');
+                const monto = f.querySelector('.monto-cuota');
+                caja.checked = i <= ultima;
+                monto.disabled = !caja.checked;
+                monto.readOnly = caja.checked && i < ultima;
+                if (!caja.checked) monto.value = '';
+                else if (i < ultima || !monto.value) monto.value = f.dataset.saldo;
+                f.classList.toggle('bg-verde-claro/50', caja.checked);
+            });
+        }
+
+        filas.forEach((f) => {
+            const caja = f.querySelector('[name="cargo"]');
+            const monto = f.querySelector('.monto-cuota');
+            caja.addEventListener('change', () => {
+                if (f.dataset.orden === '') {             // extra ya existente: libre
+                    monto.disabled = !caja.checked;
+                    monto.value = caja.checked ? (monto.value || f.dataset.saldo) : '';
+                    f.classList.toggle('bg-verde-claro/50', caja.checked);
+                } else {
+                    const lista = enOrden(f.dataset.estudiante);
+                    const posicion = lista.indexOf(f);
+                    dibujar(lista, caja.checked ? posicion : posicion - 1);
+                }
+                recalcularTotal();
+            });
+            monto.addEventListener('input', recalcularTotal);
+        });
+
+        // Al cargar la página (por ejemplo, después de "Corregir"), respetar lo ya marcado
+        new Set(filas.map((f) => f.dataset.estudiante)).forEach((id) => {
+            const lista = enOrden(id);
+            let ultima = -1;
+            lista.forEach((f, i) => { if (f.querySelector('[name="cargo"]').checked) ultima = i; });
+            dibujar(lista, ultima);
+        });
+        filas.filter((f) => f.dataset.orden === '').forEach((f) => {
+            f.classList.toggle('bg-verde-claro/50', f.querySelector('[name="cargo"]').checked);
+        });
+
+        // ---------------- Extras ----------------
+        const listaExtras = document.getElementById('lista-extras');
+        const botonAgregar = document.getElementById('agregar-extra');
+        const MAX_EXTRAS = 10;
+        const actualizarBoton = () => { if (botonAgregar) botonAgregar.disabled = listaExtras.children.length >= MAX_EXTRAS; };
+
+        function prepararExtra(fila) {
+            fila.querySelector('.concepto-extra').addEventListener('change', (e) => {
+                // Al elegir el concepto se sugiere su monto de referencia (se puede cambiar)
+                fila.querySelector('.monto-extra').value = e.target.selectedOptions[0].dataset.monto || '';
+                recalcularTotal();
+            });
+            fila.querySelector('.monto-extra').addEventListener('input', recalcularTotal);
+            fila.querySelector('.quitar-extra').addEventListener('click', () => {
+                fila.remove();
+                actualizarBoton();
+                recalcularTotal();
+            });
+        }
+        if (listaExtras) {
+            listaExtras.querySelectorAll('.fila-extra').forEach(prepararExtra);
+            botonAgregar.addEventListener('click', () => {
+                const copia = document.getElementById('molde-extra').content.firstElementChild.cloneNode(true);
+                listaExtras.appendChild(copia);
+                prepararExtra(copia);
+                lucide.createIcons();          // dibuja el ícono de la papelera nueva
+                actualizarBoton();
+            });
+            actualizarBoton();
+        }
+
+        // ---------------- Fecha pasada ----------------
+        const fechaPasada = document.getElementById('fecha-pasada');
+        fechaPasada.addEventListener('change', () => {
+            document.getElementById('caja-fecha').classList.toggle('hidden', !fechaPasada.checked);
+            document.getElementById('obs-obligatoria').classList.toggle('hidden', !fechaPasada.checked);
+        });
+
+        recalcularTotal();
+    }
+
+    // ---------------- C. Revisión ----------------
+    const pagaCon = document.getElementById('paga-con');
+    if (pagaCon) {
+        pagaCon.addEventListener('input', () => {
+            const cambio = aNumero(pagaCon.value) - parseFloat(pagaCon.dataset.total);
+            document.getElementById('cambio').textContent = pagaCon.value ? (cambio >= 0 ? formatoBs(cambio) : 'Falta dinero') : '—';
+        });
+    }
+    // Evitar doble clic en "Confirmar" (se desactiva DESPUÉS de enviarse)
+    const confirmar = document.getElementById('boton-confirmar');
+    if (confirmar) {
+        confirmar.form.addEventListener('submit', (evento) => {
+            if (evento.submitter === confirmar) setTimeout(() => { confirmar.disabled = true; }, 0);
+        });
+    }
+</script>
+{% endblock %}

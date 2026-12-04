@@ -14,7 +14,8 @@ CREATE TABLE usuario (
     nombre_completo VARCHAR(120) NOT NULL,
     username VARCHAR(50) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    rol VARCHAR(20) NOT NULL CHECK (rol IN ('Secretaria_Caja', 'Direccion', 'Docente'))
+    rol VARCHAR(20) NOT NULL CHECK (rol IN ('Secretaria_Caja', 'Direccion', 'Docente')),
+    activo BOOLEAN NOT NULL DEFAULT TRUE   -- Paso 11 (ver 07_usuario_activo.sql)
 );
 
 CREATE TABLE gestion (

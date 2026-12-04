@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   RECIBOS (Paso 7B) - solo lectura
+
+   DATOS QUE RECIBE DESDE cobros.py (función recibos):
+     resultado   = {"recibos": [...], "total", "monto", "por_metodo",
+                    "pagina", "paginas", "por_pagina"}
+     filtros     = {"q", "metodo", "cajero", "desde", "hasta", "pagina"}
+     cobrado_hoy = {"cantidad", "total"}
+     hoy, cajeros, metodos
+   ========================================================================== #}
+
+{% block titulo %}Recibos{% endblock %}
+{% block encabezado %}Recibos{% endblock %}
+{% block subtitulo %}Historial de cobros y cierre de caja{% endblock %}
+
+{% block contenido %}
+{% set r = resultado %}
+{% set iconos = {"Efectivo": "banknote", "QR": "qr-code", "Transferencia": "landmark"} %}
+{% macro bs(monto) -%}
+    Bs {{ "{:,.2f}".format(monto or 0).replace(",", "X").replace(".", ",").replace("X", ".") }}
+{%- endmacro %}
+
+{# Arma la dirección conservando los filtros y cambiando solo lo indicado #}
+{% macro enlace() -%}
+    {%- set p = {"q": filtros.q, "metodo": filtros.metodo, "cajero": filtros.cajero,
+                 "desde": filtros.desde.isoformat() if filtros.desde else None,
+                 "hasta": filtros.hasta.isoformat() if filtros.hasta else None} -%}
+    {%- set _ = p.update(kwargs) -%}
+    {%- set limpios = {} -%}
+    {%- for k, v in p.items() if v -%}{%- set _ = limpios.update({k: v}) -%}{%- endfor -%}
+    {{ url_for("cobros.recibos", **limpios) }}
+{%- endmacro %}
+{% set hay_filtros = filtros.q or filtros.metodo or filtros.cajero or filtros.desde or filtros.hasta %}
+
+{# ---------------------- TARJETAS ---------------------- #}
+<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <a href="{{ url_for('cobros.recibos', desde=hoy.isoformat(), hasta=hoy.isoformat()) }}"
+       class="relative overflow-hidden rounded-3xl bg-verde p-5 text-white shadow-sm transition hover:shadow-md">
+        <i data-lucide="calendar-check" class="absolute -right-3 -top-3 h-20 w-20 opacity-10"></i>
+        <p class="text-sm font-medium opacity-80">Cobrado hoy · {{ hoy | fecha }}</p>
+        <p class="mt-1 text-2xl font-bold">{{ bs(cobrado_hoy.total) }}</p>
+        <p class="text-xs opacity-80">{{ cobrado_hoy.cantidad }} recibo{{ "s" if cobrado_hoy.cantidad != 1 }} · clic para ver</p>
+    </a>
+    <div class="relative overflow-hidden rounded-3xl bg-sol p-5 text-verde-oscuro shadow-sm">
+        <i data-lucide="sigma" class="absolute -right-3 -top-3 h-20 w-20 opacity-10"></i>
+        <p class="text-sm font-medium opacity-80">{{ "Total del filtro" if hay_filtros else "Total histórico" }}</p>
+        <p class="mt-1 text-2xl font-bold">{{ bs(r.monto) }}</p>
+        <p class="text-xs opacity-80">{{ r.total }} recibo{{ "s" if r.total != 1 }}</p>
+    </div>
+    <div class="rounded-3xl bg-white p-5 shadow-sm sm:col-span-2">
+        <p class="text-sm font-medium text-tinta/70">Por método de pago {{ "(según el filtro)" if hay_filtros }}</p>
+        <div class="mt-2 grid grid-cols-3 gap-2">
+            {% for m in metodos %}
+            {% set fila = r.por_metodo | selectattr("metodo_pago", "equalto", m) | first %}
+            <a href="{{ enlace(metodo=None if filtros.metodo == m else m, pagina=None) }}"
+               class="rounded-2xl border p-3 transition hover:shadow-md {{ 'border-verde bg-verde-claro' if filtros.metodo == m else 'border-hoja-claro bg-hoja-claro/50' }}">
+                <p class="flex items-center gap-1 text-xs text-tinta/60"><i data-lucide="{{ iconos[m] }}" class="h-4 w-4"></i> {{ m }}</p>
+                <p class="mt-1 font-bold text-verde-oscuro">{{ bs(fila.total if fila else 0) }}</p>
+                <p class="text-[11px] text-tinta/50">{{ fila.cantidad if fila else 0 }} recibo(s)</p>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{# ---------------------- FILTROS + TABLA ---------------------- #}
+<section class="mt-4 overflow-hidden rounded-3xl bg-white shadow-sm">
+    <form method="get" class="grid gap-3 px-4 pt-5 sm:px-6 md:grid-cols-12 md:items-end">
+        {% set estilo = "w-full rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2 text-sm outline-none focus:border-verde focus:bg-white focus:ring-2 focus:ring-verde/20" %}
+        <label class="block md:col-span-3">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Buscar</span>
+            <input type="search" name="q" value="{{ filtros.q }}" maxlength="60" placeholder="Nº de recibo o tutor…" class="{{ estilo }}">
+        </label>
+        <label class="block md:col-span-2">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Desde</span>
+            <input type="date" name="desde" value="{{ filtros.desde.isoformat() if filtros.desde else '' }}" max="{{ hoy.isoformat() }}" class="{{ estilo }}">
+        </label>
+        <label class="block md:col-span-2">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Hasta</span>
+            <input type="date" name="hasta" value="{{ filtros.hasta.isoformat() if filtros.hasta else '' }}" max="{{ hoy.isoformat() }}" class="{{ estilo }}">
+        </label>
+        <label class="block md:col-span-2">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Método</span>
+            <select name="metodo" class="{{ estilo }}">
+                <option value="">Todos</option>
+                {% for m in metodos %}<option value="{{ m }}" {{ "selected" if filtros.metodo == m }}>{{ m }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="block md:col-span-2">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Cobrado por</span>
+            <select name="cajero" class="{{ estilo }}">
+                <option value="">Todos</option>
+                {% for c in cajeros %}<option value="{{ c.id_usuario }}" {{ "selected" if filtros.cajero == c.id_usuario }}>{{ c.nombre_completo }}</option>{% endfor %}
+            </select>
+        </label>
+        <div class="flex gap-2 md:col-span-1">
+            <button class="flex-1 rounded-xl bg-verde px-3 py-2 text-sm font-semibold text-white transition hover:bg-verde-medio" title="Filtrar">
+                <i data-lucide="filter" class="mx-auto h-4 w-4"></i>
+            </button>
+            {% if hay_filtros %}
+            <a href="{{ url_for('cobros.recibos') }}" class="rounded-xl bg-hoja-claro px-3 py-2 text-sm text-tinta/70 hover:bg-hoja" title="Quitar filtros">✕</a>
+            {% endif %}
+        </div>
+    </form>
+
+    <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                <tr>
+                    <th class="py-3 pl-4 pr-3 font-semibold sm:pl-6">Recibo</th>
+                    <th class="px-3 py-3 font-semibold">Fecha</th>
+                    <th class="px-3 py-3 font-semibold">Tutor / estudiantes</th>
+                    <th class="hidden px-3 py-3 font-semibold md:table-cell">Método</th>
+                    <th class="hidden px-3 py-3 font-semibold lg:table-cell">Cobrado por</th>
+                    <th class="py-3 pl-3 pr-4 text-right font-semibold sm:pr-6">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in r.recibos %}
+                <tr class="border-t border-hoja-claro align-top transition hover:bg-hoja-claro/60">
+                    <td class="py-3 pl-4 pr-3 sm:pl-6">
+                        <a href="{{ url_for('cobros.recibo', id_recibo=rec.id_recibo) }}"
+                           class="whitespace-nowrap font-semibold text-verde-oscuro hover:text-verde hover:underline">{{ rec.numero_recibo }}</a>
+                        {% if rec.observacion %}<p class="max-w-[14rem] truncate text-xs text-tinta/50" title="{{ rec.observacion }}">{{ rec.observacion }}</p>{% endif %}
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-3">{{ rec.fecha_emision | fecha_hora }}</td>
+                    <td class="px-3 py-3">
+                        <p class="font-medium">{{ rec.tutor }}</p>
+                        <p class="text-xs text-tinta/60">{{ rec.estudiantes or "—" }}</p>
+                    </td>
+                    <td class="hidden px-3 py-3 md:table-cell">
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sol-claro px-2.5 py-1 text-xs font-semibold text-sol-oscuro">
+                            <i data-lucide="{{ iconos.get(rec.metodo_pago, 'receipt') }}" class="h-3.5 w-3.5"></i> {{ rec.metodo_pago }}
+                        </span>
+                    </td>
+                    <td class="hidden px-3 py-3 text-tinta/70 lg:table-cell">{{ rec.cajero }}</td>
+                    <td class="whitespace-nowrap py-3 pl-3 pr-4 text-right font-bold text-verde sm:pr-6">{{ bs(rec.total_recibo) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="px-6 py-12 text-center text-tinta/60">No hay recibos con esos filtros.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if r.total %}
+    {% set desde = (r.pagina - 1) * r.por_pagina + 1 %}
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-hoja-claro px-4 py-4 text-sm sm:px-6">
+        <p class="text-tinta/70">Mostrando <b>{{ desde }}–{{ desde + r.recibos | length - 1 }}</b> de <b>{{ r.total }}</b> · Página {{ r.pagina }} de {{ r.paginas }}</p>
+        <div class="flex gap-2">
+            <a href="{{ enlace(pagina=r.pagina - 1) }}"
+               class="flex items-center gap-1 rounded-xl bg-hoja-claro px-3 py-2 font-medium hover:bg-hoja {{ 'pointer-events-none opacity-40' if r.pagina <= 1 }}">
+                <i data-lucide="chevron-left" class="h-4 w-4"></i> Anterior</a>
+            <a href="{{ enlace(pagina=r.pagina + 1) }}"
+               class="flex items-center gap-1 rounded-xl bg-hoja-claro px-3 py-2 font-medium hover:bg-hoja {{ 'pointer-events-none opacity-40' if r.pagina >= r.paginas }}">
+                Siguiente <i data-lucide="chevron-right" class="h-4 w-4"></i></a>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "reportes/_comun.html" as comun with context %}
+{# ==========================================================================
+   RESUMEN DE ASISTENCIA (Paso 10) - vista vw_resumen_asistencia_materia
+   DATOS: filas, f (filtros: q, curso, materia, faltas), cursos, materias
+   RN11: faltas computadas = faltas + (atrasos ÷ 3, división entera)
+   ========================================================================== #}
+
+{% block titulo %}Reporte de asistencia{% endblock %}
+{% block encabezado %}Reporte de asistencia{% endblock %}
+{% block subtitulo %}Toda la gestión, por estudiante y materia · RN11: 3 atrasos = 1 falta{% endblock %}
+
+{% block contenido %}
+{{ comun.estilo_impresion() }}
+{{ comun.acciones() }}
+
+<form method="get" class="no-imprimir mb-4 flex flex-wrap items-center gap-2 rounded-3xl bg-white p-4 shadow-sm">
+    <div class="relative min-w-[12rem] flex-1">
+        <i data-lucide="search" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta/40"></i>
+        <input name="q" value="{{ f.q }}" placeholder="Estudiante"
+               class="w-full rounded-xl border border-hoja bg-hoja-claro/50 py-2 pl-9 pr-3 text-sm outline-none focus:border-verde">
+    </div>
+    {{ comun.select_curso(cursos, f.curso) }}
+    <select name="materia" class="rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2 text-sm outline-none focus:border-verde">
+        <option value="">Todas las materias</option>
+        {% for m in materias %}<option value="{{ m }}" {{ "selected" if m == f.materia }}>{{ m }}</option>{% endfor %}
+    </select>
+    <label class="flex items-center gap-2 rounded-xl px-2 text-sm">
+        <input type="checkbox" name="faltas" value="1" {{ "checked" if f.faltas }} class="h-4 w-4 accent-verde"> Solo con faltas
+    </label>
+    <button class="rounded-xl bg-verde px-4 py-2 text-sm font-semibold text-white hover:bg-verde-medio">Filtrar</button>
+    {% if f.q or f.curso or f.materia or f.faltas %}
+    <a href="{{ url_for('reportes.asistencia') }}" class="px-2 text-sm text-tinta/60 hover:text-verde">Limpiar</a>
+    {% endif %}
+</form>
+
+<div class="tarjeta overflow-hidden rounded-3xl bg-white shadow-sm">
+    <p class="px-5 pt-4 text-xs text-tinta/60">{{ filas | length }} registro(s) · Colegio Fielding Bolivia</p>
+    <div class="mt-2 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                <tr>
+                    <th class="py-2.5 pl-5 pr-3 font-semibold">Estudiante</th>
+                    <th class="px-3 py-2.5 font-semibold">Materia</th>
+                    <th class="px-2 py-2.5 text-center font-semibold">Presentes</th>
+                    <th class="px-2 py-2.5 text-center font-semibold">Licencias</th>
+                    <th class="px-2 py-2.5 text-center font-semibold">Faltas</th>
+                    <th class="px-2 py-2.5 text-center font-semibold">Atrasos</th>
+                    <th class="py-2.5 pl-2 pr-5 text-center font-semibold">Faltas computadas</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in filas %}
+                <tr class="border-t border-hoja-claro">
+                    <td class="py-2.5 pl-5 pr-3"><p class="font-medium">{{ r.estudiante }}</p><p class="text-[11px] text-tinta/50">{{ r.curso }}</p></td>
+                    <td class="px-3 py-2.5 text-tinta/80">{{ r.materia }}</td>
+                    <td class="px-2 py-2.5 text-center tabular-nums">{{ r.presentes }}</td>
+                    <td class="px-2 py-2.5 text-center tabular-nums">{{ r.licencias }}</td>
+                    <td class="px-2 py-2.5 text-center tabular-nums {{ 'font-semibold text-red-600' if r.faltas }}">{{ r.faltas }}</td>
+                    <td class="px-2 py-2.5 text-center tabular-nums {{ 'font-semibold text-sol-oscuro' if r.atrasos }}">{{ r.atrasos }}</td>
+                    <td class="py-2.5 pl-2 pr-5 text-center">
+                        <span class="inline-block min-w-[2.5rem] rounded-full px-2 py-0.5 text-sm font-bold
+                              {{ 'bg-red-50 text-red-600' if r.faltas_totales_computadas else 'bg-verde-claro text-verde' }}">{{ r.faltas_totales_computadas }}</span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="px-6 py-10 text-center text-tinta/60">No hay asistencia registrada con esos filtros.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

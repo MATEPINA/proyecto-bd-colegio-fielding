@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{# 403 = "Prohibido": iniciaste sesión, pero tu rol no puede ver esta página. #}
+
+{% block titulo %}Sin permiso{% endblock %}
+{% block encabezado %}Acceso restringido{% endblock %}
+
+{% block contenido %}
+<div class="mx-auto mt-6 max-w-lg rounded-3xl bg-white p-10 text-center shadow-sm">
+    <span class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-sol-claro">
+        <i data-lucide="shield-alert" class="h-10 w-10 text-sol-oscuro"></i>
+    </span>
+    <p class="mt-6 text-sm font-semibold uppercase tracking-wider text-sol-oscuro">Error 403</p>
+    <h2 class="mt-1 text-2xl font-bold text-verde-oscuro">No tienes permiso para ver esta página</h2>
+    <p class="mt-3 text-sm text-tinta/70">
+        Esta sección no está disponible para tu rol.
+        Si crees que es un error, comunícate con Dirección.
+    </p>
+    <a href="{{ url_for('inicio') }}"
+       class="mt-6 inline-flex items-center gap-2 rounded-xl bg-verde px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio">
+        <i data-lucide="house" class="h-4 w-4"></i> Volver al inicio
+    </a>
+</div>
+{% endblock %}

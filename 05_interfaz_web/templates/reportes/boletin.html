@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% import "reportes/_comun.html" as comun with context %}
+{# ==========================================================================
+   BOLETÍN TRIMESTRAL (Paso 10) - vista vw_boletin_trimestral
+   DATOS: boletines = [{estudiante, trimestre, estado_periodo, curso, nivel, materias, promedio}]
+          f (filtros: curso obligatorio, trimestre, q), cursos, trimestres
+   Al imprimir sale UN boletín por hoja.
+   ========================================================================== #}
+
+{% block titulo %}Boletín trimestral{% endblock %}
+{% block encabezado %}Boletín trimestral{% endblock %}
+{% block subtitulo %}Notas por materia y dimensión · Nota de aprobación: 51{% endblock %}
+
+{% block contenido %}
+{{ comun.estilo_impresion() }}
+<style>@media print { .boletin { break-after: page; } .boletin:last-child { break-after: auto; } }</style>
+{{ comun.acciones(csv=f.curso != "") }}
+
+<form method="get" class="no-imprimir mb-4 flex flex-wrap items-center gap-2 rounded-3xl bg-white p-4 shadow-sm">
+    {{ comun.select_curso(cursos, f.curso, vacio="Elige un curso…") }}
+    <select name="trimestre" class="rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2 text-sm outline-none focus:border-verde">
+        <option value="">Los 3 trimestres</option>
+        {% for t in trimestres %}<option value="{{ t.nombre }}" {{ "selected" if t.nombre == f.trimestre }}>{{ t.nombre }} ({{ t.estado }})</option>{% endfor %}
+    </select>
+    <div class="relative min-w-[12rem] flex-1">
+        <i data-lucide="search" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta/40"></i>
+        <input name="q" value="{{ f.q }}" placeholder="Estudiante (opcional)"
+               class="w-full rounded-xl border border-hoja bg-hoja-claro/50 py-2 pl-9 pr-3 text-sm outline-none focus:border-verde">
+    </div>
+    <button class="rounded-xl bg-verde px-4 py-2 text-sm font-semibold text-white hover:bg-verde-medio">Ver boletines</button>
+</form>
+
+{% if not f.curso %}
+<div class="rounded-3xl bg-white p-10 text-center text-sm text-tinta/60 shadow-sm">
+    <i data-lucide="scroll-text" class="mx-auto mb-2 h-8 w-8 text-verde"></i>
+    Elige un curso (y si quieres, un trimestre) para ver sus boletines.
+</div>
+{% else %}
+<p class="no-imprimir mb-3 text-sm text-tinta/60">{{ boletines | length }} boletín(es) en {{ f.curso }}.</p>
+<div class="space-y-4">
+    {% for b in boletines %}
+    <article class="boletin tarjeta overflow-hidden rounded-3xl bg-white shadow-sm">
+        <div class="flex flex-wrap items-start gap-4 border-b border-hoja-claro px-6 py-4">
+            <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}" alt="" class="h-14 w-14 rounded-xl object-contain">
+            <div class="min-w-0 flex-1">
+                <p class="text-xs uppercase tracking-wider text-tinta/50">Colegio Fielding Bolivia · Boletín de calificaciones</p>
+                <h2 class="text-lg font-bold text-verde-oscuro">{{ b.estudiante }}</h2>
+                <p class="text-sm text-tinta/70">{{ b.nivel }} · {{ b.curso }} · {{ b.trimestre }}
+                    {% if b.estado_periodo != "Cerrado" %}<span class="ml-1 rounded-full bg-sol-claro px-2 py-0.5 text-[11px] font-semibold text-sol-oscuro">Provisional (trimestre abierto)</span>{% endif %}</p>
+            </div>
+            {% if b.promedio is not none %}
+            <div class="rounded-2xl bg-hoja-claro/70 px-4 py-2 text-center">
+                <p class="text-[11px] uppercase tracking-wider text-tinta/60">Promedio</p>
+                <p class="text-2xl font-bold {{ 'text-verde' if b.promedio >= 51 else 'text-red-600' }}">{{ b.promedio }}</p>
+            </div>
+            {% endif %}
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                    <tr>
+                        <th class="py-2 pl-6 pr-3 font-semibold">Materia</th>
+                        <th class="px-2 py-2 text-center font-semibold" title="Ser (10)">Ser</th>
+                        <th class="px-2 py-2 text-center font-semibold" title="Saber (45)">Saber</th>
+                        <th class="px-2 py-2 text-center font-semibold" title="Hacer (40)">Hacer</th>
+                        <th class="px-2 py-2 text-center font-semibold" title="Decidir (10)">Decidir</th>
+                        <th class="px-2 py-2 text-center font-semibold" title="Autoevaluación (5)">Autoev.</th>
+                        <th class="px-2 py-2 text-center font-semibold">Nota</th>
+                        <th class="py-2 pl-2 pr-6 font-semibold">Resultado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in b.materias %}
+                    <tr class="border-t border-hoja-claro">
+                        <td class="py-2 pl-6 pr-3">{{ m.materia }}<span class="block text-[11px] text-tinta/50">{{ m.docente }}</span></td>
+                        {% if m.valoracion_literal %}
+                        <td colspan="6" class="px-2 py-2 text-center italic text-tinta/70">Evaluación cualitativa (Inicial)</td>
+                        {% else %}
+                        {% for c in ["nota_ser", "nota_saber", "nota_hacer", "nota_decidir", "nota_autoevaluacion"] %}
+                        <td class="px-2 py-2 text-center tabular-nums">{{ "%g" | format(m[c]) if m[c] is not none else "—" }}</td>
+                        {% endfor %}
+                        <td class="px-2 py-2 text-center font-bold tabular-nums {{ 'text-verde' if m.nota_trimestral >= 51 else 'text-red-600' }}">{{ "%g" | format(m.nota_trimestral) }}</td>
+                        {% endif %}
+                        <td class="py-2 pl-2 pr-6">
+                            <span class="rounded-full px-2 py-0.5 text-xs font-semibold
+                                {{ 'bg-red-50 text-red-600' if m.resultado == 'REPROBADO' else 'bg-verde-claro text-verde' }}">{{ m.resultado }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <footer class="hidden grid-cols-2 gap-10 px-10 pb-6 pt-14 text-center text-xs text-tinta/70 print:grid">
+            <p class="border-t border-tinta/40 pt-1">Dirección</p>
+            <p class="border-t border-tinta/40 pt-1">Padre, madre o tutor</p>
+        </footer>
+    </article>
+    {% else %}
+    <div class="rounded-3xl bg-white p-10 text-center text-sm text-tinta/60 shadow-sm">
+        No hay notas registradas para {{ f.curso }}{{ " en el " ~ f.trimestre if f.trimestre }}.
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

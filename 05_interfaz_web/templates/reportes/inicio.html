@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   REPORTES (Paso 10) - portada con los 3 reportes
+   DATOS: t = {saldo, con_deuda, con_notas, con_faltas} (leídos de las 3 vistas)
+   ========================================================================== #}
+
+{% block titulo %}Reportes{% endblock %}
+{% block encabezado %}Reportes{% endblock %}
+{% block subtitulo %}Información de solo lectura, lista para imprimir o abrir en Excel{% endblock %}
+
+{% block contenido %}
+{% set tarjetas = [
+    {"url": url_for("reportes.estado_cuenta"), "icono": "wallet", "titulo": "Estado de cuenta",
+     "texto": "Cuánto debe y cuánto pagó cada estudiante, con el teléfono del tutor.",
+     "dato": "Bs " ~ "{:,.2f}".format(t.saldo), "pie": t.con_deuda ~ " estudiante(s) con saldo pendiente"},
+    {"url": url_for("reportes.boletin_trimestral"), "icono": "scroll-text", "titulo": "Boletín trimestral",
+     "texto": "Notas por materia y dimensión de cada estudiante, un boletín por hoja.",
+     "dato": t.con_notas, "pie": "estudiante(s) con notas registradas"},
+    {"url": url_for("reportes.asistencia"), "icono": "calendar-x", "titulo": "Asistencia",
+     "texto": "Presentes, faltas, atrasos y licencias por materia (RN11: 3 atrasos = 1 falta).",
+     "dato": t.con_faltas, "pie": "caso(s) con faltas computadas"},
+] %}
+<div class="grid gap-4 md:grid-cols-3">
+    {% for c in tarjetas %}
+    <a href="{{ c.url }}" class="group flex flex-col rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-verde text-white">
+            <i data-lucide="{{ c.icono }}" class="h-6 w-6"></i>
+        </span>
+        <h2 class="mt-4 text-lg font-semibold text-verde-oscuro group-hover:text-verde">{{ c.titulo }}</h2>
+        <p class="mt-1 flex-1 text-sm text-tinta/70">{{ c.texto }}</p>
+        <div class="mt-5 rounded-2xl bg-hoja-claro/70 px-4 py-3">
+            <p class="text-2xl font-bold text-verde-oscuro">{{ c.dato }}</p>
+            <p class="text-xs text-tinta/60">{{ c.pie }}</p>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% endblock %}

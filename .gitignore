@@ -1,0 +1,38 @@
+# ============================================================================
+# .gitignore - Lo que NUNCA se sube a GitHub (Colegio Fielding Bolivia)
+# Git lee este archivo y hace como si estos archivos/carpetas no existieran.
+# ============================================================================
+
+# --- Secretos: contraseñas de la base y SECRET_KEY de Flask ---
+.env
+*.env
+!.env.example
+
+# --- Copias de seguridad de la base (datos personales + hash de postgres) ---
+respaldo/
+*.backup
+*.dump
+
+# --- Entorno virtual de Python (se recrea con: pip install -r requirements.txt) ---
+env/
+venv/
+.venv/
+
+# --- Archivos que Python genera solo ---
+__pycache__/
+*.py[cod]
+
+# --- Visual Studio y otras herramientas de tu PC ---
+.vs/
+*.suo
+*.user
+.vscode/
+.claude/
+
+# --- Sistema operativo ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Archivos CSV descargados de Reportes (pueden tener datos personales) ---
+*.csv

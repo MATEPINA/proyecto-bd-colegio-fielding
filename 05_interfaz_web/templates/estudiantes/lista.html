@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   LISTA DE ESTUDIANTES (Paso 5A) - solo lectura
+
+   DATOS QUE RECIBE DESDE estudiantes.py (función lista):
+     resultado = {"estudiantes": [...], "total": 27, "pagina": 1,
+                  "paginas": 3, "por_pagina": 10}
+     filtros   = {"q": "", "nivel": None, "curso": None, "estado": "", "pagina": 1}
+     opciones  = {"niveles": [...], "cursos": [...], "estados": [...]}
+
+   CÓMO FUNCIONA:
+     1. La primera vez, Flask dibuja la tabla aquí con Jinja (HTML completo).
+     2. Cuando escribes en el buscador o cambias un filtro, JavaScript
+        pide los datos a /estudiantes/api y vuelve a dibujar SOLO la tabla,
+        sin recargar toda la página (búsqueda en vivo).
+     3. Si JavaScript fallara, el formulario igual funciona con el botón
+        "Buscar" (recarga la página con los filtros en la dirección).
+   ========================================================================== #}
+
+{% block titulo %}Estudiantes{% endblock %}
+{% block encabezado %}Estudiantes{% endblock %}
+{% block subtitulo %}Busca por nombre, CI o RUDE y filtra por nivel, curso o estado{% endblock %}
+
+{# Colores de la etiqueta de estado. JavaScript también usa esta MISMA lista
+   (se la pasamos con |tojson más abajo), así no hay que escribirla dos veces. #}
+{% set etiqueta_base = "inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold" %}
+{% set clases_estado = {
+    "Activo":          "bg-verde-claro text-verde",
+    "Oyente":          "bg-sol-claro text-sol-oscuro",
+    "Concluido":       "bg-sky-50 text-sky-700",
+    "Retirado":        "bg-red-50 text-red-600",
+    "Sin inscripción": "bg-hoja-claro text-tinta/60"
+} %}
+{% set nombres_genero = {"M": "Masculino", "F": "Femenino"} %}
+
+{# --------------------------------------------------------------------------
+   UNA FILA DE LA TABLA (macro).
+   Se usa dos veces: para dibujar las filas con Jinja y como "molde" vacío
+   que JavaScript copia y rellena. Cada dato tiene un data-campo="..."
+   para que JavaScript sepa dónde poner cada valor.
+   -------------------------------------------------------------------------- #}
+{% macro fila(e, etiqueta_base, clases_estado, nombres_genero) %}
+{% set estado = e.estado_inscripcion or "Sin inscripción" %}
+{# Toda la fila se puede cliquear (ver JavaScript); el nombre es el enlace real a la ficha #}
+<tr class="cursor-pointer border-t border-hoja-claro align-top transition hover:bg-hoja-claro/60">
+    <td class="py-3 pl-4 pr-3 sm:pl-6">
+        <div class="flex items-center gap-3">
+            <span data-campo="inicial"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-verde-claro text-sm font-bold text-verde">{{ (e.nombre_completo or "?")[:1] }}</span>
+            <div class="min-w-0">
+                <a data-campo="nombre_completo"
+                   href="{{ url_for('estudiantes.ficha', id_estudiante=e.id_estudiante) if e.id_estudiante else '#' }}"
+                   class="font-semibold text-verde-oscuro hover:text-verde hover:underline">{{ e.nombre_completo }}</a>
+                <p data-campo="genero" class="text-xs text-tinta/60">{{ nombres_genero.get(e.genero, "") }}</p>
+            </div>
+        </div>
+    </td>
+    <td class="hidden px-3 py-3 md:table-cell">
+        <p data-campo="ci" class="whitespace-nowrap">{{ e.ci or "Sin CI" }}</p>
+        <p class="whitespace-nowrap text-xs text-tinta/60">RUDE <span data-campo="rude">{{ e.rude or "—" }}</span></p>
+    </td>
+    <td class="px-3 py-3">
+        <p data-campo="curso" class="whitespace-nowrap">{{ e.curso or "Sin inscripción" }}</p>
+        <p data-campo="nivel" class="text-xs text-tinta/60">{{ e.nivel or "" }}</p>
+    </td>
+    <td class="hidden px-3 py-3 lg:table-cell">
+        <p data-campo="tutor">{{ e.tutor }}</p>
+        <p class="flex items-center gap-1 text-xs text-tinta/60">
+            <i data-lucide="phone" class="h-3 w-3"></i>
+            <span data-campo="telefono_tutor">{{ e.telefono_tutor or "Sin teléfono" }}</span>
+        </p>
+    </td>
+    <td class="py-3 pl-3 pr-4 sm:pr-6">
+        <span data-campo="estado_inscripcion"
+              class="{{ etiqueta_base }} {{ clases_estado.get(estado, clases_estado['Sin inscripción']) }}">{{ estado }}</span>
+    </td>
+</tr>
+{% endmacro %}
+
+{% block contenido %}
+{% set r = resultado %}
+
+{# ======================= FILTROS ======================= #}
+<section class="rounded-3xl bg-white p-4 shadow-sm sm:p-6">
+    <form id="form-filtros" method="get" action="{{ url_for('estudiantes.lista') }}"
+          class="grid gap-3 md:grid-cols-12 md:items-end">
+
+        {# Buscador #}
+        <label class="md:col-span-4">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Buscar</span>
+            <span class="relative block">
+                <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta/50"></i>
+                <input type="search" name="q" value="{{ filtros.q }}" maxlength="60" autocomplete="off"
+                       placeholder="Nombre, CI o RUDE…"
+                       class="w-full rounded-xl border border-hoja bg-hoja-claro/50 py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-verde focus:bg-white focus:ring-2 focus:ring-verde/20">
+            </span>
+        </label>
+
+        {# Nivel #}
+        <label class="md:col-span-2">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Nivel</span>
+            <select name="nivel" id="filtro-nivel"
+                    class="w-full rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2.5 text-sm outline-none focus:border-verde focus:ring-2 focus:ring-verde/20">
+                <option value="">Todos</option>
+                {% for n in opciones.niveles %}
+                    <option value="{{ n.id_nivel }}" {{ "selected" if filtros.nivel == n.id_nivel }}>{{ n.nombre }}</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        {# Curso (cada opción sabe a qué nivel pertenece: data-nivel) #}
+        <label class="md:col-span-2">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Curso</span>
+            <select name="curso" id="filtro-curso"
+                    class="w-full rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2.5 text-sm outline-none focus:border-verde focus:ring-2 focus:ring-verde/20">
+                <option value="">Todos</option>
+                {% for c in opciones.cursos %}
+                    <option value="{{ c.id_paralelo }}" data-nivel="{{ c.id_nivel }}" {{ "selected" if filtros.curso == c.id_paralelo }}>{{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        {# Estado de inscripción #}
+        <label class="md:col-span-2">
+            <span class="mb-1 block text-xs font-semibold text-tinta/70">Estado</span>
+            <select name="estado"
+                    class="w-full rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2.5 text-sm outline-none focus:border-verde focus:ring-2 focus:ring-verde/20">
+                <option value="">Todos</option>
+                {% for estado in opciones.estados %}
+                    <option value="{{ estado }}" {{ "selected" if filtros.estado == estado }}>{{ estado }}</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        {# Botones: "Buscar" sirve si JavaScript no funciona; "Limpiar" quita todos los filtros #}
+        <div class="flex gap-2 md:col-span-2">
+            <button type="submit" id="boton-buscar"
+                    class="flex-1 rounded-xl bg-verde px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio">
+                Buscar
+            </button>
+            <a href="{{ url_for('estudiantes.lista') }}" title="Limpiar filtros"
+               class="flex items-center justify-center rounded-xl bg-hoja-claro px-3 text-tinta/70 transition hover:bg-hoja hover:text-tinta">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </a>
+        </div>
+    </form>
+</section>
+
+{# ======================= TABLA ======================= #}
+<section class="mt-4 overflow-hidden rounded-3xl bg-white shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-5 sm:px-6">
+        <h2 class="flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+            <i data-lucide="users" class="h-5 w-5 text-verde"></i> Lista de estudiantes
+        </h2>
+        <div class="flex items-center gap-2">
+            <span id="contador" class="rounded-full bg-verde-claro px-3 py-1 text-xs font-semibold text-verde">
+                {{ r.total }} {{ "estudiante" if r.total == 1 else "estudiantes" }}
+            </span>
+            <a href="{{ url_for('estudiantes.nuevo') }}"
+               class="inline-flex items-center gap-1.5 rounded-xl bg-sol px-3 py-1.5 text-sm font-semibold text-verde-oscuro shadow-sm transition hover:brightness-95">
+                <i data-lucide="user-plus" class="h-4 w-4"></i> Nuevo estudiante
+            </a>
+        </div>
+    </div>
+
+    <div class="mt-3 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                <tr>
+                    <th class="py-3 pl-4 pr-3 font-semibold sm:pl-6">Estudiante</th>
+                    <th class="hidden px-3 py-3 font-semibold md:table-cell">CI / RUDE</th>
+                    <th class="px-3 py-3 font-semibold">Curso</th>
+                    <th class="hidden px-3 py-3 font-semibold lg:table-cell">Tutor</th>
+                    <th class="py-3 pl-3 pr-4 font-semibold sm:pr-6">Estado</th>
+                </tr>
+            </thead>
+            <tbody id="cuerpo-tabla">
+                {% for e in r.estudiantes %}
+                    {{ fila(e, etiqueta_base, clases_estado, nombres_genero) }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {# Mensaje cuando no hay resultados (JavaScript lo muestra u oculta) #}
+    <div id="sin-resultados" class="{{ '' if r.total == 0 else 'hidden' }} px-6 py-12 text-center">
+        <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-hoja-claro">
+            <i data-lucide="search-x" class="h-7 w-7 text-tinta/50"></i>
+        </span>
+        <p class="mt-3 font-semibold text-verde-oscuro">No se encontraron estudiantes</p>
+        <p class="text-sm text-tinta/60">Prueba con otro nombre o quita algún filtro.</p>
+    </div>
+
+    {# Paginación: "Mostrando 1–10 de 27" + Anterior / Siguiente #}
+    {% set desde = (r.pagina - 1) * r.por_pagina + 1 %}
+    {% set hasta = desde + r.estudiantes | length - 1 %}
+    <div id="paginacion" class="{{ 'hidden' if r.total == 0 }} flex flex-wrap items-center justify-between gap-3 border-t border-hoja-claro px-4 py-4 text-sm sm:px-6">
+        <p id="texto-paginacion" class="text-tinta/70">
+            Mostrando <b>{{ desde }}–{{ hasta }}</b> de <b>{{ r.total }}</b> · Página {{ r.pagina }} de {{ r.paginas }}
+        </p>
+        <div class="flex gap-2">
+            <a id="pagina-anterior" href="#" data-pagina="{{ r.pagina - 1 }}"
+               class="flex items-center gap-1 rounded-xl bg-hoja-claro px-3 py-2 font-medium transition hover:bg-hoja {{ 'pointer-events-none opacity-40' if r.pagina <= 1 }}">
+                <i data-lucide="chevron-left" class="h-4 w-4"></i> Anterior
+            </a>
+            <a id="pagina-siguiente" href="#" data-pagina="{{ r.pagina + 1 }}"
+               class="flex items-center gap-1 rounded-xl bg-hoja-claro px-3 py-2 font-medium transition hover:bg-hoja {{ 'pointer-events-none opacity-40' if r.pagina >= r.paginas }}">
+                Siguiente <i data-lucide="chevron-right" class="h-4 w-4"></i>
+            </a>
+        </div>
+    </div>
+</section>
+
+{# Molde vacío de una fila: JavaScript lo copia por cada estudiante #}
+<template id="molde-fila">{{ fila({}, etiqueta_base, clases_estado, nombres_genero) }}</template>
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+    // ------------------------------------------------------------------
+    // Datos que vienen de Flask/Jinja (|tojson los convierte a JavaScript
+    // de forma segura).
+    // ------------------------------------------------------------------
+    const URL_API = {{ url_for('estudiantes.api_lista') | tojson }};
+    const URL_LISTA = {{ url_for('estudiantes.lista') | tojson }};   // "/estudiantes/" (+ id = ficha)
+    const ETIQUETA_BASE = {{ etiqueta_base | tojson }};
+    const CLASES_ESTADO = {{ clases_estado | tojson }};
+    const NOMBRES_GENERO = {{ nombres_genero | tojson }};
+
+    const formulario = document.getElementById('form-filtros');
+    const cuerpoTabla = document.getElementById('cuerpo-tabla');
+    const molde = document.getElementById('molde-fila');
+    const filtroNivel = document.getElementById('filtro-nivel');
+    const filtroCurso = document.getElementById('filtro-curso');
+
+    // ------------------------------------------------------------------
+    // 1. Leer el formulario y armar la dirección (?q=...&nivel=...)
+    //    Solo se incluyen los filtros que tienen algo escrito.
+    // ------------------------------------------------------------------
+    function parametros(pagina) {
+        const p = new URLSearchParams();
+        for (const [nombre, valor] of new FormData(formulario)) {
+            if (valor.trim()) p.set(nombre, valor.trim());
+        }
+        if (pagina > 1) p.set('pagina', pagina);
+        return p;
+    }
+
+    // ------------------------------------------------------------------
+    // 2. Dibujar una fila copiando el molde.
+    //    SEGURIDAD: usamos textContent (nunca innerHTML) para poner los
+    //    datos. Así, si un nombre tuviera código HTML o <script>, se
+    //    mostraría como texto y no se ejecutaría.
+    // ------------------------------------------------------------------
+    function crearFila(e) {
+        const fila = molde.content.firstElementChild.cloneNode(true);
+        const poner = (campo, texto) => {
+            fila.querySelector(`[data-campo="${campo}"]`).textContent = texto;
+        };
+        const estado = e.estado_inscripcion || 'Sin inscripción';
+
+        poner('inicial', (e.nombre_completo || '?').charAt(0));
+        poner('nombre_completo', e.nombre_completo);
+        fila.querySelector('[data-campo="nombre_completo"]').href = URL_LISTA + e.id_estudiante;
+        poner('genero', NOMBRES_GENERO[e.genero] || '');
+        poner('ci', e.ci || 'Sin CI');
+        poner('rude', e.rude || '—');
+        poner('curso', e.curso || 'Sin inscripción');
+        poner('nivel', e.nivel || '');
+        poner('tutor', e.tutor);
+        poner('telefono_tutor', e.telefono_tutor || 'Sin teléfono');
+        poner('estado_inscripcion', estado);
+        fila.querySelector('[data-campo="estado_inscripcion"]').className =
+            ETIQUETA_BASE + ' ' + (CLASES_ESTADO[estado] || CLASES_ESTADO['Sin inscripción']);
+        return fila;
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Dibujar la tabla, el contador y la paginación con los datos
+    //    que devolvió la API.
+    // ------------------------------------------------------------------
+    function dibujar(datos) {
+        cuerpoTabla.replaceChildren(...datos.estudiantes.map(crearFila));
+
+        document.getElementById('contador').textContent =
+            `${datos.total} ${datos.total === 1 ? 'estudiante' : 'estudiantes'}`;
+        document.getElementById('sin-resultados').classList.toggle('hidden', datos.total > 0);
+        document.getElementById('paginacion').classList.toggle('hidden', datos.total === 0);
+
+        const desde = (datos.pagina - 1) * datos.por_pagina + 1;
+        const hasta = desde + datos.estudiantes.length - 1;
+        document.getElementById('texto-paginacion').innerHTML =   // solo números: es seguro
+            `Mostrando <b>${desde}–${hasta}</b> de <b>${datos.total}</b> · Página ${datos.pagina} de ${datos.paginas}`;
+
+        prepararBoton('pagina-anterior', datos.pagina - 1, datos.pagina <= 1);
+        prepararBoton('pagina-siguiente', datos.pagina + 1, datos.pagina >= datos.paginas);
+        lucide.createIcons();   // dibuja los íconos de las filas nuevas
+    }
+
+    function prepararBoton(id, pagina, desactivado) {
+        const boton = document.getElementById(id);
+        boton.dataset.pagina = pagina;
+        boton.href = '?' + parametros(pagina);
+        boton.classList.toggle('pointer-events-none', desactivado);
+        boton.classList.toggle('opacity-40', desactivado);
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Pedir los datos a la API (fetch) y redibujar.
+    //    "numeroPeticion" evita que una respuesta vieja y lenta pise
+    //    a una más nueva cuando escribes rápido.
+    // ------------------------------------------------------------------
+    let numeroPeticion = 0;
+    async function actualizar(pagina = 1) {
+        const p = parametros(pagina);
+        const miNumero = ++numeroPeticion;
+        try {
+            const respuesta = await fetch(`${URL_API}?${p}`);
+            // Si la sesión venció, Flask redirige al login: recargamos la página.
+            if (respuesta.redirected || !respuesta.ok) { window.location.reload(); return; }
+            const datos = await respuesta.json();
+            if (miNumero !== numeroPeticion) return;   // llegó tarde: se ignora
+            dibujar(datos);
+            history.replaceState(null, '', '?' + p);   // la dirección refleja los filtros
+        } catch (error) {
+            console.error('No se pudo buscar:', error);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Eventos: qué pasa cuando el usuario escribe, elige o hace clic.
+    // ------------------------------------------------------------------
+    // Escribir en el buscador: esperamos 300 ms después de la última
+    // tecla para no consultar la base de datos con cada letra.
+    let temporizador;
+    formulario.q.addEventListener('input', () => {
+        clearTimeout(temporizador);
+        temporizador = setTimeout(() => actualizar(1), 300);
+    });
+
+    // Al elegir un nivel, el filtro de curso muestra solo los cursos de ese nivel.
+    function filtrarCursos() {
+        const nivel = filtroNivel.value;
+        for (const opcion of filtroCurso.options) {
+            if (!opcion.value) continue;   // "Todos" siempre se ve
+            const visible = !nivel || opcion.dataset.nivel === nivel;
+            opcion.hidden = !visible;
+            if (!visible && opcion.selected) filtroCurso.value = '';
+        }
+    }
+    filtroNivel.addEventListener('change', filtrarCursos);
+    filtrarCursos();
+
+    // Cambiar cualquier lista desplegable busca de inmediato.
+    formulario.querySelectorAll('select').forEach(lista =>
+        lista.addEventListener('change', () => actualizar(1))
+    );
+
+    // Enter o el botón "Buscar": buscamos sin recargar la página.
+    formulario.addEventListener('submit', (evento) => {
+        evento.preventDefault();
+        actualizar(1);
+    });
+
+    // Clic en cualquier parte de una fila → abre la ficha de ese estudiante.
+    // (Un solo "escuchador" en el tbody sirve también para las filas nuevas.)
+    cuerpoTabla.addEventListener('click', (evento) => {
+        if (evento.target.closest('a')) return;          // si tocó el nombre, el enlace ya funciona
+        const enlace = evento.target.closest('tr')?.querySelector('a[data-campo="nombre_completo"]');
+        if (enlace) window.location.href = enlace.href;
+    });
+
+    // Botones Anterior / Siguiente
+    ['pagina-anterior', 'pagina-siguiente'].forEach(id => {
+        const boton = document.getElementById(id);
+        boton.href = '?' + parametros(Number(boton.dataset.pagina));
+        boton.addEventListener('click', (evento) => {
+            evento.preventDefault();
+            actualizar(Number(boton.dataset.pagina));
+        });
+    });
+</script>
+{% endblock %}

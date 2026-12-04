@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   FICHA DEL ESTUDIANTE (Paso 5B) - solo lectura
+
+   DATOS QUE RECIBE DESDE estudiantes.py (función ficha → datos_ficha):
+     estudiante     = datos personales + tutor (un diccionario)
+     hermanos       = otros estudiantes con el mismo tutor (lista)
+     inscripciones  = historial, la más reciente primero (lista)
+     actual         = la inscripción más reciente (o None)
+     resumen_cuenta = total_exigible_bs, total_pagado_bs, saldo_pendiente_bs
+     cargos         = cuotas de la inscripción actual (lista)
+     pagos          = qué recibo pagó qué cuota (lista)
+     meses          = {2: "Febrero", ..., 11: "Noviembre"}
+   ========================================================================== #}
+
+{% set e = estudiante %}
+{% block titulo %}{{ e.nombre_completo }}{% endblock %}
+{% block encabezado %}Ficha del estudiante{% endblock %}
+{% block subtitulo %}Datos personales, tutor, inscripción y estado de cuenta{% endblock %}
+
+{% block contenido %}
+
+{# ----------------------------- MACROS ----------------------------- #}
+{# Dinero en formato boliviano: 1540 → "Bs 1.540,00" #}
+{% macro bs(monto) -%}
+    Bs {{ "{:,.2f}".format(monto or 0).replace(",", "X").replace(".", ",").replace("X", ".") }}
+{%- endmacro %}
+
+{# Fecha en formato boliviano: 2026-02-10 → "10/02/2026" #}
+{% macro fecha(f) -%}
+    {{ f.strftime("%d/%m/%Y") if f else "—" }}
+{%- endmacro %}
+
+{# Etiqueta de color para estados de inscripción y de cuotas #}
+{% macro etiqueta(estado) %}
+    {% set colores = {
+        "Activo": "bg-verde-claro text-verde",       "Pagado": "bg-verde-claro text-verde",
+        "Oyente": "bg-sol-claro text-sol-oscuro",    "Parcial": "bg-sol-claro text-sol-oscuro",
+        "Concluido": "bg-sky-50 text-sky-700",       "Pendiente": "bg-sky-50 text-sky-700",
+        "Retirado": "bg-red-50 text-red-600",        "Atrasado": "bg-red-50 text-red-600",
+        "No_Exigible": "bg-hoja-claro text-tinta/60"
+    } %}
+    <span class="inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ colores.get(estado, 'bg-hoja-claro text-tinta/60') }}">
+        {{ estado | replace("_", " ") }}
+    </span>
+{% endmacro %}
+
+{# Panel blanco con título (igual que en el dashboard) #}
+{% macro panel(titulo, icono, clases="") %}
+    <section class="rounded-3xl bg-white p-5 shadow-sm sm:p-6 {{ clases }}">
+        <h2 class="mb-4 flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+            <i data-lucide="{{ icono }}" class="h-5 w-5 text-verde"></i> {{ titulo }}
+        </h2>
+        {{ caller() }}
+    </section>
+{% endmacro %}
+
+{# Un renglón "etiqueta: valor" para los datos personales #}
+{% macro dato(nombre, valor) %}
+    <div class="flex justify-between gap-4 border-b border-hoja-claro py-2 last:border-0">
+        <dt class="text-tinta/60">{{ nombre }}</dt>
+        <dd class="text-right font-medium">{{ valor if valor else "—" }}</dd>
+    </div>
+{% endmacro %}
+
+{# ----------------------------- VOLVER ----------------------------- #}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <a href="{{ url_for('estudiantes.lista') }}" id="volver"
+       class="inline-flex items-center gap-1 rounded-xl bg-white px-3 py-2 text-sm font-medium text-tinta/80 shadow-sm transition hover:text-verde">
+        <i data-lucide="arrow-left" class="h-4 w-4"></i> Volver a la lista
+    </a>
+    <div class="flex flex-wrap gap-2">
+        {% if not inscrito_gestion_activa %}
+        <a href="{{ url_for('inscripciones.nueva', estudiante=e.id_estudiante) }}"
+           class="inline-flex items-center gap-1.5 rounded-xl bg-verde px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-verde-medio">
+            <i data-lucide="clipboard-plus" class="h-4 w-4"></i> Inscribir en la gestión actual
+        </a>
+        {% endif %}
+        <a href="{{ url_for('cobros.caja', tutor=e.id_tutor) }}"
+           class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-verde shadow-sm transition hover:bg-verde-claro">
+            <i data-lucide="wallet" class="h-4 w-4"></i> Cobrar
+        </a>
+        <a href="{{ url_for('estudiantes.editar', id_estudiante=e.id_estudiante) }}"
+           class="inline-flex items-center gap-1.5 rounded-xl bg-sol px-3 py-2 text-sm font-semibold text-verde-oscuro shadow-sm transition hover:brightness-95">
+            <i data-lucide="pencil" class="h-4 w-4"></i> Editar datos
+        </a>
+    </div>
+</div>
+
+{# ---------------------- TARJETA PRINCIPAL ---------------------- #}
+<section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-verde to-verde-oscuro p-6 text-white shadow-lg">
+    <i data-lucide="graduation-cap" class="absolute -right-6 -top-6 h-40 w-40 opacity-10"></i>
+    <div class="relative flex flex-wrap items-center gap-5">
+        <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-sol text-2xl font-bold text-verde-oscuro shadow-md">
+            {{ e.nombre_completo[:1] }}
+        </span>
+        <div class="min-w-0 flex-1">
+            <h2 class="text-xl font-bold sm:text-2xl">{{ e.nombre_completo }}</h2>
+            <p class="mt-1 text-sm text-white/80">
+                {% if actual %}
+                    {{ actual.curso }} · {{ actual.nivel }} · Gestión {{ actual.gestion }}
+                {% else %}
+                    Sin inscripción registrada
+                {% endif %}
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2 text-xs">
+                <span class="rounded-full bg-white/15 px-3 py-1">CI: {{ e.ci or "Sin CI" }}</span>
+                <span class="rounded-full bg-white/15 px-3 py-1">RUDE: {{ e.rude or "—" }}</span>
+                {% if e.edad is not none %}<span class="rounded-full bg-white/15 px-3 py-1">{{ e.edad }} años</span>{% endif %}
+            </div>
+        </div>
+        {% if actual %}
+            <span class="rounded-full bg-white px-4 py-1.5 text-sm font-semibold
+                         {{ 'text-red-600' if actual.estado == 'Retirado' else 'text-verde' }}">
+                {{ actual.estado }}
+            </span>
+        {% endif %}
+    </div>
+</section>
+
+<div class="mt-4 grid items-start gap-4 lg:grid-cols-3">
+
+    {# ===================== COLUMNA IZQUIERDA ===================== #}
+    <div class="space-y-4">
+
+        {% call panel("Datos personales", "id-card") %}
+            <dl class="text-sm">
+                {{ dato("Género", {"M": "Masculino", "F": "Femenino"}.get(e.genero)) }}
+                {{ dato("Nacimiento", fecha(e.fecha_nacimiento) if e.fecha_nacimiento else None) }}
+                {{ dato("Lugar de nacimiento", e.lugar_nacimiento) }}
+                {{ dato("Dirección", e.direccion_actual) }}
+            </dl>
+        {% endcall %}
+
+        {% call panel("Tutor", "user-round") %}
+            <p class="font-semibold text-verde-oscuro">{{ e.tutor }}</p>
+            <p class="text-sm text-tinta/60">{{ e.parentesco or "Tutor" }} · CI {{ e.ci_tutor or "no registrado" }}</p>
+            {% if e.telefono_tutor %}
+                {# tel: abre el marcador del celular al tocarlo #}
+                <a href="tel:{{ e.telefono_tutor.split('-')[0] | trim }}"
+                   class="mt-3 inline-flex items-center gap-2 rounded-xl bg-verde-claro px-3 py-2 text-sm font-semibold text-verde transition hover:bg-verde hover:text-white">
+                    <i data-lucide="phone" class="h-4 w-4"></i> {{ e.telefono_tutor }}
+                </a>
+            {% else %}
+                <p class="mt-3 text-sm text-tinta/60">Sin teléfono registrado</p>
+            {% endif %}
+        {% endcall %}
+
+        {% call panel("Hermanos en el colegio", "users") %}
+            {% if hermanos %}
+                <ul class="space-y-2">
+                    {% for h in hermanos %}
+                    <li>
+                        <a href="{{ url_for('estudiantes.ficha', id_estudiante=h.id_estudiante) }}"
+                           class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-hoja-claro">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-verde-claro text-xs font-bold text-verde">{{ h.nombre_completo[:1] }}</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-sm font-medium">{{ h.nombre_completo }}</span>
+                                <span class="block text-xs text-tinta/60">{{ h.curso or "Sin inscripción" }}</span>
+                            </span>
+                            <i data-lucide="chevron-right" class="h-4 w-4 text-tinta/40"></i>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-sm text-tinta/60">No tiene hermanos registrados con el mismo tutor.</p>
+            {% endif %}
+        {% endcall %}
+    </div>
+
+    {# ===================== COLUMNA DERECHA (más ancha) ===================== #}
+    <div class="space-y-4 lg:col-span-2">
+
+        {# ------------------ Estado de cuenta ------------------ #}
+        {% call panel("Estado de cuenta " ~ (actual.gestion if actual else ""), "wallet") %}
+            {% if resumen_cuenta %}
+                {% set exigible = resumen_cuenta.total_exigible_bs or 0 %}
+                {% set pagado = resumen_cuenta.total_pagado_bs or 0 %}
+                {% set saldo = resumen_cuenta.saldo_pendiente_bs or 0 %}
+                {% set porcentaje = ((pagado / exigible) * 100) | round | int if exigible else 0 %}
+
+                <div class="grid gap-3 sm:grid-cols-3">
+                    <div class="rounded-2xl bg-hoja-claro p-4">
+                        <p class="text-xs text-tinta/60">Total a pagar</p>
+                        <p class="mt-1 text-lg font-bold text-verde-oscuro">{{ bs(exigible) }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-verde-claro p-4">
+                        <p class="text-xs text-verde">Pagado</p>
+                        <p class="mt-1 text-lg font-bold text-verde">{{ bs(pagado) }}</p>
+                    </div>
+                    <div class="rounded-2xl p-4 {{ 'bg-red-50' if saldo > 0 else 'bg-verde-claro' }}">
+                        <p class="text-xs {{ 'text-red-600' if saldo > 0 else 'text-verde' }}">Saldo pendiente</p>
+                        <p class="mt-1 text-lg font-bold {{ 'text-red-600' if saldo > 0 else 'text-verde' }}">{{ bs(saldo) }}</p>
+                    </div>
+                </div>
+
+                {# Barra de avance del pago #}
+                <div class="mt-4">
+                    <div class="mb-1 flex justify-between text-xs text-tinta/60">
+                        <span>Avance de pago</span><span class="font-semibold">{{ porcentaje }} %</span>
+                    </div>
+                    <div class="h-2.5 overflow-hidden rounded-full bg-hoja-claro">
+                        <div class="h-full rounded-full bg-gradient-to-r from-verde to-sol" style="width: {{ porcentaje }}%"></div>
+                    </div>
+                </div>
+
+                {# Tabla de cuotas #}
+                <div class="-mx-5 mt-5 overflow-x-auto sm:-mx-6">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                            <tr>
+                                <th class="py-2.5 pl-5 pr-3 font-semibold sm:pl-6">Cuota</th>
+                                <th class="px-3 py-2.5 font-semibold">Vence</th>
+                                <th class="hidden px-3 py-2.5 text-right font-semibold md:table-cell">Monto</th>
+                                <th class="hidden px-3 py-2.5 text-right font-semibold md:table-cell">Descuento</th>
+                                <th class="px-3 py-2.5 text-right font-semibold">Saldo</th>
+                                <th class="py-2.5 pl-3 pr-5 font-semibold sm:pr-6">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in cargos %}
+                            <tr class="border-t border-hoja-claro">
+                                <td class="py-2.5 pl-5 pr-3 sm:pl-6">
+                                    <p class="font-medium">{{ c.concepto }}</p>
+                                    {% if c.mes_numero %}<p class="text-xs text-tinta/60">{{ meses.get(c.mes_numero, c.mes_numero) }}</p>{% endif %}
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-2.5">{{ fecha(c.fecha_vencimiento) }}</td>
+                                <td class="hidden whitespace-nowrap px-3 py-2.5 text-right md:table-cell">{{ bs(c.monto_final) }}</td>
+                                <td class="hidden whitespace-nowrap px-3 py-2.5 text-right text-tinta/60 md:table-cell">
+                                    {{ "− " ~ bs(c.descuentos) if c.descuentos else "—" }}
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-2.5 text-right font-semibold {{ 'text-red-600' if c.saldo_pendiente > 0 and c.estado != 'No_Exigible' else 'text-tinta/50' }}">
+                                    {{ bs(c.saldo_pendiente) }}
+                                </td>
+                                <td class="py-2.5 pl-3 pr-5 sm:pr-6">{{ etiqueta(c.estado) }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6" class="px-6 py-6 text-center text-tinta/60">Todavía no tiene cuotas generadas.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-sm text-tinta/60">No tiene una inscripción con cuotas registradas.</p>
+            {% endif %}
+        {% endcall %}
+
+        {# ------------------ Pagos realizados ------------------ #}
+        {% call panel("Pagos realizados", "receipt") %}
+            {% if pagos %}
+                <ul class="divide-y divide-hoja-claro">
+                    {% for p in pagos %}
+                    <li class="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-sol-claro">
+                            <i data-lucide="{{ {'Efectivo': 'banknote', 'QR': 'qr-code', 'Transferencia': 'landmark'}.get(p.metodo_pago, 'receipt') }}" class="h-5 w-5 text-sol-oscuro"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold"><a href="{{ url_for('cobros.recibo', id_recibo=p.id_recibo) }}" class="hover:text-verde hover:underline">{{ p.numero_recibo }}</a>
+                                <span class="font-normal text-tinta/60">· {{ p.metodo_pago }}</span></p>
+                            <p class="text-xs text-tinta/60">
+                                {{ p.concepto }}{% if p.mes_numero %} ({{ meses.get(p.mes_numero) }}){% endif %}
+                                · {{ fecha(p.fecha_emision) }}
+                            </p>
+                        </div>
+                        <span class="font-bold text-verde">{{ bs(p.monto_abonado) }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-sm text-tinta/60">No hay pagos registrados con recibo.</p>
+            {% endif %}
+        {% endcall %}
+
+        {# ------------------ Historial de inscripciones ------------------ #}
+        {% call panel("Historial de inscripciones", "clipboard-list") %}
+            {% if inscripciones %}
+                <div class="-mx-5 overflow-x-auto sm:-mx-6">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                            <tr>
+                                <th class="py-2.5 pl-5 pr-3 font-semibold sm:pl-6">Gestión</th>
+                                <th class="px-3 py-2.5 font-semibold">Curso</th>
+                                <th class="hidden px-3 py-2.5 font-semibold sm:table-cell">Inscripción</th>
+                                <th class="hidden px-3 py-2.5 font-semibold md:table-cell">Descuento</th>
+                                <th class="py-2.5 pl-3 pr-5 font-semibold sm:pr-6">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for i in inscripciones %}
+                            <tr class="border-t border-hoja-claro">
+                                <td class="py-2.5 pl-5 pr-3 font-semibold sm:pl-6">{{ i.gestion }}</td>
+                                <td class="px-3 py-2.5">
+                                    <p>{{ i.curso }}</p>
+                                    <p class="text-xs text-tinta/60">{{ i.nivel }}</p>
+                                </td>
+                                <td class="hidden whitespace-nowrap px-3 py-2.5 sm:table-cell">
+                                    {{ fecha(i.fecha_inscripcion) }}
+                                    <p class="text-xs text-tinta/60">Desde {{ meses.get(i.mes_inicio, i.mes_inicio) }}</p>
+                                </td>
+                                <td class="hidden px-3 py-2.5 md:table-cell">
+                                    {{ "%g" | format(i.porcentaje_descuento) }} %
+                                    {% if i.orden_hermano > 1 %}<p class="text-xs text-tinta/60">{{ i.orden_hermano }}.º hermano</p>{% endif %}
+                                </td>
+                                <td class="py-2.5 pl-3 pr-5 sm:pr-6">
+                                    {{ etiqueta(i.estado) }}
+                                    {% if i.fecha_retiro %}<p class="mt-1 text-xs text-tinta/60">Retiro: {{ fecha(i.fecha_retiro) }}</p>{% endif %}
+                                    {% if i.estado in ["Activo", "Oyente"] %}
+                                        <a href="{{ url_for('inscripciones.retirar', id_inscripcion=i.id_inscripcion) }}"
+                                           class="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline">
+                                            <i data-lucide="user-x" class="h-3.5 w-3.5"></i> Retirar
+                                        </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-sm text-tinta/60">Este estudiante todavía no tiene inscripciones.</p>
+            {% endif %}
+        {% endcall %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // "Volver a la lista": si llegaste desde la lista (con una búsqueda o
+    // filtros puestos), regresa a esa misma búsqueda en vez de empezar de cero.
+    const volver = document.getElementById('volver');
+    const anterior = document.referrer ? new URL(document.referrer) : null;
+    if (anterior && anterior.origin === location.origin && anterior.pathname === volver.pathname) {
+        volver.href = anterior.href;
+    }
+</script>
+{% endblock %}

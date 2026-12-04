@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block titulo %}Inicio{% endblock %} · Colegio Fielding Bolivia</title>
+
+    {# ------------------------------------------------------------------
+       Tailwind CSS (CDN) y los colores del árbol del logo.
+       Así podemos escribir clases como bg-verde, text-sol, bg-hoja...
+       ------------------------------------------------------------------ #}
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ url_for('static', filename='js/tailwind.config.js') }}"></script>
+
+    {# Íconos (Lucide): se usan así: <i data-lucide="users"></i> #}
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Barra de desplazamiento delgada y discreta para el menú lateral */
+        .barra-fina { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+    </style>
+</head>
+
+{# ----------------------------------------------------------------------
+   DATOS QUE ESTA PLANTILLA RECIBE DESDE FLASK:
+     usuario = el usuario que inició sesión (lo envía auth.py automáticamente)
+               {"nombre": "...", "rol": "Direccion" | "Secretaria_Caja" | "Docente"}
+     gestion = 2026   (opcional)
+   ---------------------------------------------------------------------- #}
+{% set usuario = usuario or {"nombre": "Invitado", "rol": ""} %}
+
+{% set nombres_rol = {
+    "Direccion": "Dirección",
+    "Secretaria_Caja": "Secretaría / Caja",
+    "Docente": "Docente"
+} %}
+
+{# ----------------------------------------------------------------------
+   MENÚ LATERAL: cada opción dice qué roles pueden verla.
+   OJO: ocultar un enlace NO es seguridad. Cada ruta se protege además
+   en Python con @login_requerido o @rol_requerido (ver auth.py).
+   ---------------------------------------------------------------------- #}
+{% set menu = [
+    {"seccion": "Principal", "opciones": [
+        {"texto": "Dashboard",      "url": "/",               "icono": "layout-dashboard", "roles": ["Direccion", "Secretaria_Caja", "Docente"]}
+    ]},
+    {"seccion": "Gestión escolar", "opciones": [
+        {"texto": "Estudiantes",    "url": "/estudiantes",    "icono": "users",            "roles": ["Direccion", "Secretaria_Caja"]},
+        {"texto": "Inscripciones",  "url": "/inscripciones",  "icono": "clipboard-list",   "roles": ["Direccion", "Secretaria_Caja"]}
+    ]},
+    {"seccion": "Caja", "opciones": [
+        {"texto": "Cobros",         "url": "/cobros",         "icono": "wallet",           "roles": ["Direccion", "Secretaria_Caja"]},
+        {"texto": "Recibos",        "url": "/recibos",        "icono": "receipt",          "roles": ["Direccion", "Secretaria_Caja"]}
+    ]},
+    {"seccion": "Académico", "opciones": [
+        {"texto": "Docentes",       "url": "/docentes",       "icono": "graduation-cap",   "roles": ["Direccion"]},
+        {"texto": "Materias",       "url": "/materias",       "icono": "book-open",        "roles": ["Direccion"]},
+        {"texto": "Asignaciones",   "url": "/asignaciones",   "icono": "network",          "roles": ["Direccion"]},
+        {"texto": "Calificaciones", "url": "/calificaciones", "icono": "pencil-line",      "roles": ["Direccion", "Docente"]},
+        {"texto": "Asistencia",     "url": "/asistencia",     "icono": "calendar-check",   "roles": ["Direccion", "Docente"]},
+        {"texto": "Trimestres",     "url": "/trimestres",     "icono": "calendar-range",   "roles": ["Direccion"]}
+    ]},
+    {"seccion": "Informes", "opciones": [
+        {"texto": "Reportes",       "url": "/reportes",       "icono": "file-text",        "roles": ["Direccion", "Secretaria_Caja"]}
+    ]},
+    {"seccion": "Administración", "opciones": [
+        {"texto": "Usuarios",       "url": "/usuarios",       "icono": "user-cog",         "roles": ["Direccion"]}
+    ]}
+] %}
+
+<body class="min-h-screen bg-hoja-claro font-sans text-tinta">
+<div class="flex min-h-screen gap-4 lg:p-4">
+
+    {# ================= MENÚ LATERAL ================= #}
+    <aside id="menu-lateral"
+           class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-gradient-to-b from-verde via-verde-medio to-verde-oscuro text-white shadow-xl transition-transform duration-200 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:translate-x-0 lg:rounded-3xl">
+
+        {# Logo dentro de una "píldora" clara, como en los diseños de referencia #}
+        <a href="/" class="mx-4 mt-4 block overflow-hidden rounded-2xl bg-[#F7F7F7] p-1 shadow-md">
+            <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}"
+                 alt="Logo Colegio Fielding Bolivia" class="h-28 w-full scale-110 object-contain">
+        </a>
+
+        {# Rol del usuario #}
+        {% if usuario.rol %}
+        <div class="mx-4 mt-4 flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs">
+            <i data-lucide="shield-check" class="h-4 w-4 text-sol"></i>
+            <span>{{ nombres_rol.get(usuario.rol, usuario.rol) }}</span>
+        </div>
+        {% endif %}
+
+        {# Opciones del menú, filtradas según el rol #}
+        <nav class="barra-fina mt-2 flex-1 overflow-y-auto px-3 pb-4">
+            {% for grupo in menu %}
+                {# Guardamos en "visibles" solo las opciones permitidas para este rol #}
+                {% set visibles = [] %}
+                {% for opcion in grupo.opciones if usuario.rol in opcion.roles %}
+                    {% set _ = visibles.append(opcion) %}
+                {% endfor %}
+                {% if visibles %}
+                    <p class="mb-1 mt-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/50">{{ grupo.seccion }}</p>
+                    {% for opcion in visibles %}
+                        {% set activa = request.path == opcion.url or (opcion.url != "/" and request.path.startswith(opcion.url)) %}
+                        <a href="{{ opcion.url }}"
+                           class="mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition
+                                  {{ 'bg-sol font-semibold text-verde-oscuro shadow-md' if activa else 'text-white/85 hover:bg-white/10 hover:text-white' }}">
+                            <i data-lucide="{{ opcion.icono }}" class="h-5 w-5"></i>
+                            {{ opcion.texto }}
+                        </a>
+                    {% endfor %}
+                {% endif %}
+            {% endfor %}
+        </nav>
+
+        {# Cerrar sesión: es un formulario POST (no un enlace) para que
+           ninguna otra página pueda cerrarte la sesión con un simple link. #}
+        {% if usuario.rol %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="border-t border-white/10 p-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/85 transition hover:bg-white/10">
+                <i data-lucide="log-out" class="h-5 w-5"></i>
+                Cerrar sesión
+            </button>
+        </form>
+        {% endif %}
+    </aside>
+
+    {# Fondo oscuro detrás del menú en celulares #}
+    <div id="fondo-menu" class="fixed inset-0 z-30 hidden bg-black/40 lg:hidden"></div>
+
+    {# ================= ÁREA PRINCIPAL ================= #}
+    <div class="flex min-w-0 flex-1 flex-col">
+
+        {# Encabezado superior #}
+        <header class="flex items-center gap-3 px-4 py-4 lg:px-2">
+            <button id="boton-menu" class="rounded-xl bg-white p-2 shadow-sm lg:hidden" aria-label="Abrir menú">
+                <i data-lucide="menu" class="h-5 w-5"></i>
+            </button>
+
+            <div class="min-w-0 flex-1">
+                <h1 class="truncate text-xl font-bold text-verde-oscuro sm:text-2xl">
+                    {% block encabezado %}Hola, {{ usuario.nombre }}{% endblock %}
+                </h1>
+                <p class="truncate text-sm text-tinta/70">{% block subtitulo %}Sistema de Gestión Académica, Inscripciones y Cobros{% endblock %}</p>
+            </div>
+
+            {% if gestion %}
+            <span class="hidden items-center gap-1 rounded-full bg-sol-claro px-3 py-1 text-xs font-semibold text-sol-oscuro sm:flex">
+                <i data-lucide="calendar" class="h-4 w-4"></i> Gestión {{ gestion }}
+            </span>
+            {% endif %}
+
+            {# Menú del usuario (se abre con clic) #}
+            {% if usuario.rol %}
+            <div class="relative">
+                <button id="boton-usuario" class="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 shadow-sm transition hover:shadow">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-verde text-sm font-bold text-white">
+                        {{ usuario.nombre[:1] | upper }}
+                    </span>
+                    <span class="hidden text-sm font-medium sm:block">{{ usuario.nombre }}</span>
+                    <i data-lucide="chevron-down" class="h-4 w-4"></i>
+                </button>
+                <div id="menu-usuario" class="absolute right-0 z-50 mt-2 hidden w-56 rounded-2xl bg-white p-2 shadow-xl ring-1 ring-black/5">
+                    <div class="px-3 py-2">
+                        <p class="text-sm font-semibold">{{ usuario.nombre }}</p>
+                        <p class="text-xs text-tinta/60">{{ nombres_rol.get(usuario.rol, "Sin rol") }}</p>
+                    </div>
+                    <hr class="my-1 border-hoja-claro">
+                    <form method="post" action="{{ url_for('auth.logout') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-hoja-claro">
+                            <i data-lucide="log-out" class="h-4 w-4"></i> Cerrar sesión
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+        </header>
+
+        {# Mensajes de aviso (ej. "Estudiante guardado") que enviará Flask #}
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% if mensajes %}
+            <div class="space-y-2 px-4 lg:px-2">
+                {% for categoria, texto in mensajes %}
+                    <div class="rounded-2xl px-4 py-3 text-sm shadow-sm
+                                {{ 'bg-red-50 text-red-700' if categoria == 'error' else 'bg-verde-claro text-verde-oscuro' }}">
+                        {{ texto }}
+                    </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        {# Aquí cada página pone su propio contenido #}
+        <main class="flex-1 px-4 pb-6 pt-2 lg:px-2">
+            {% block contenido %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+{# ================= INTERACCIONES (JavaScript) ================= #}
+<script>
+    // Dibuja los íconos <i data-lucide="...">
+    lucide.createIcons();
+
+    // Abrir / cerrar el menú lateral en celulares
+    const menuLateral = document.getElementById('menu-lateral');
+    const fondoMenu = document.getElementById('fondo-menu');
+    function alternarMenu() {
+        menuLateral.classList.toggle('-translate-x-full');
+        fondoMenu.classList.toggle('hidden');
+    }
+    document.getElementById('boton-menu').addEventListener('click', alternarMenu);
+    fondoMenu.addEventListener('click', alternarMenu);
+
+    // Abrir / cerrar el menú del usuario; se cierra al hacer clic afuera
+    const botonUsuario = document.getElementById('boton-usuario');
+    const menuUsuario = document.getElementById('menu-usuario');
+    if (botonUsuario) {  // solo existe si hay alguien con sesión iniciada
+        botonUsuario.addEventListener('click', (evento) => {
+            evento.stopPropagation();
+            menuUsuario.classList.toggle('hidden');
+        });
+        document.addEventListener('click', () => menuUsuario.classList.add('hidden'));
+    }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

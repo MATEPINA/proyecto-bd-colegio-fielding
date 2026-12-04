@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{# ==========================================================================
+   INSCRIPCIONES (Paso 6A) - solo lectura
+
+   DATOS QUE RECIBE DESDE inscripciones.py (función lista):
+     resultado = {"inscripciones": [...], "total", "pagina", "paginas", "por_pagina"}
+     filtros   = {"q": "", "curso": None, "estado": "", "pagina": 1}
+     cursos    = cada curso con cupo_maximo y ocupados
+     resumen   = {"activos", "oyentes", "retirados", "sin_cuotas"}
+     estados, meses
+   ========================================================================== #}
+
+{% block titulo %}Inscripciones{% endblock %}
+{% block encabezado %}Inscripciones{% endblock %}
+{% block subtitulo %}Estudiantes inscritos en la gestión actual y cupos por curso{% endblock %}
+
+{% block contenido %}
+{% set r = resultado %}
+
+{# --------------------------- MACROS --------------------------- #}
+{% macro etiqueta(estado) %}
+    {% set colores = {"Activo": "bg-verde-claro text-verde", "Oyente": "bg-sol-claro text-sol-oscuro",
+                      "Concluido": "bg-sky-50 text-sky-700", "Retirado": "bg-red-50 text-red-600"} %}
+    <span class="inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ colores.get(estado, 'bg-hoja-claro') }}">{{ estado }}</span>
+{% endmacro %}
+
+{# Arma la dirección conservando los filtros actuales y cambiando solo lo indicado.
+   Ej: enlace(pagina=2) → /inscripciones/?estado=Activo&pagina=2 #}
+{% macro enlace() -%}
+    {%- set p = {"q": filtros.q, "curso": filtros.curso, "estado": filtros.estado} -%}
+    {%- set _ = p.update(kwargs) -%}
+    {%- set limpios = {} -%}
+    {%- for k, v in p.items() if v -%}{%- set _ = limpios.update({k: v}) -%}{%- endfor -%}
+    {{ url_for("inscripciones.lista", **limpios) }}
+{%- endmacro %}
+
+{# ---------------------- TARJETAS RESUMEN ---------------------- #}
+<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {% for titulo, valor, icono, estilo in [
+        ("Activos", resumen.activos, "user-check", "bg-verde text-white"),
+        ("Oyentes", resumen.oyentes, "ear", "bg-sol text-verde-oscuro"),
+        ("Retirados", resumen.retirados, "user-x", "bg-white text-red-600"),
+        ("Sin cuotas generadas", resumen.sin_cuotas, "file-warning", "bg-white text-sol-oscuro")
+    ] %}
+    <div class="relative overflow-hidden rounded-3xl p-5 shadow-sm {{ estilo }}">
+        <i data-lucide="{{ icono }}" class="absolute -right-3 -top-3 h-20 w-20 opacity-10"></i>
+        <p class="text-sm font-medium opacity-80">{{ titulo }}</p>
+        <p class="mt-1 text-3xl font-bold">{{ valor }}</p>
+    </div>
+    {% endfor %}
+</div>
+
+{# ---------------------- CUPOS POR CURSO ---------------------- #}
+<section class="mt-4 rounded-3xl bg-white p-5 shadow-sm sm:p-6">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="flex items-center gap-2 text-base font-semibold text-verde-oscuro">
+            <i data-lucide="school" class="h-5 w-5 text-verde"></i> Cupos por curso
+        </h2>
+        <div class="flex flex-wrap items-center gap-3">
+            <p class="text-xs text-tinta/60">Haz clic en un curso para ver solo sus inscritos. Activos y oyentes ocupan cupo.</p>
+            <a href="{{ url_for('inscripciones.nueva') }}"
+               class="inline-flex items-center gap-1.5 rounded-xl bg-sol px-3 py-1.5 text-sm font-semibold text-verde-oscuro shadow-sm transition hover:brightness-95">
+                <i data-lucide="clipboard-plus" class="h-4 w-4"></i> Nueva inscripción
+            </a>
+        </div>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        {% for c in cursos %}
+            {% set porcentaje = (c.ocupados * 100 / c.cupo_maximo) | round | int if c.cupo_maximo else 0 %}
+            {% set elegido = filtros.curso == c.id_paralelo %}
+            <a href="{{ enlace(curso=None if elegido else c.id_paralelo, pagina=None) }}"
+               class="rounded-2xl border p-3 transition hover:shadow-md
+                      {{ 'border-verde bg-verde-claro ring-2 ring-verde/30' if elegido else 'border-hoja-claro bg-hoja-claro/40 hover:border-hoja' }}">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-tinta/50">{{ c.nivel }}</p>
+                <p class="min-h-[2.5rem] text-sm font-semibold leading-tight text-verde-oscuro">{{ c.curso }}</p>
+                <p class="mt-2 text-xs text-tinta/70"><b class="text-base text-tinta">{{ c.ocupados }}</b> / {{ c.cupo_maximo }}</p>
+                <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-white">
+                    <div class="h-full rounded-full {{ 'bg-red-500' if porcentaje >= 100 else ('bg-sol' if porcentaje >= 80 else 'bg-verde') }}"
+                         style="width: {{ [porcentaje, 100] | min }}%"></div>
+                </div>
+            </a>
+        {% endfor %}
+    </div>
+</section>
+
+{# ---------------------- TABLA ---------------------- #}
+<section class="mt-4 overflow-hidden rounded-3xl bg-white shadow-sm">
+    <form method="get" id="form-filtros" class="flex flex-wrap items-end gap-3 px-4 pt-5 sm:px-6">
+        <h2 class="mr-auto flex items-center gap-2 self-center text-base font-semibold text-verde-oscuro">
+            <i data-lucide="clipboard-list" class="h-5 w-5 text-verde"></i> Inscritos
+            <span class="rounded-full bg-verde-claro px-3 py-1 text-xs font-semibold text-verde">{{ r.total }}</span>
+        </h2>
+        {% if filtros.curso %}<input type="hidden" name="curso" value="{{ filtros.curso }}">{% endif %}
+        <span class="relative">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta/50"></i>
+            <input type="search" name="q" value="{{ filtros.q }}" maxlength="60" placeholder="Buscar estudiante…"
+                   class="w-56 rounded-xl border border-hoja bg-hoja-claro/50 py-2 pl-9 pr-3 text-sm outline-none focus:border-verde focus:bg-white focus:ring-2 focus:ring-verde/20">
+        </span>
+        <select name="estado" class="rounded-xl border border-hoja bg-hoja-claro/50 px-3 py-2 text-sm outline-none focus:border-verde">
+            <option value="">Todos los estados</option>
+            {% for e in estados %}<option value="{{ e }}" {{ "selected" if filtros.estado == e }}>{{ e }}</option>{% endfor %}
+        </select>
+        <button class="rounded-xl bg-verde px-4 py-2 text-sm font-semibold text-white transition hover:bg-verde-medio">Filtrar</button>
+        {% if filtros.q or filtros.curso or filtros.estado %}
+            <a href="{{ url_for('inscripciones.lista') }}" class="rounded-xl bg-hoja-claro px-3 py-2 text-sm text-tinta/70 hover:bg-hoja">Quitar filtros</a>
+        {% endif %}
+    </form>
+
+    <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-hoja-claro/70 text-xs uppercase tracking-wider text-tinta/60">
+                <tr>
+                    <th class="py-3 pl-4 pr-3 font-semibold sm:pl-6">Estudiante</th>
+                    <th class="px-3 py-3 font-semibold">Curso</th>
+                    <th class="hidden px-3 py-3 font-semibold md:table-cell">Inscripción</th>
+                    <th class="hidden px-3 py-3 font-semibold md:table-cell">Descuento</th>
+                    <th class="hidden px-3 py-3 font-semibold sm:table-cell">Cuotas</th>
+                    <th class="py-3 pl-3 pr-4 font-semibold sm:pr-6">Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in r.inscripciones %}
+                <tr class="border-t border-hoja-claro align-top transition hover:bg-hoja-claro/60">
+                    <td class="py-3 pl-4 pr-3 sm:pl-6">
+                        <a href="{{ url_for('estudiantes.ficha', id_estudiante=i.id_estudiante) }}"
+                           class="font-semibold text-verde-oscuro hover:text-verde hover:underline">{{ i.nombre_completo }}</a>
+                    </td>
+                    <td class="px-3 py-3">
+                        <p class="whitespace-nowrap">{{ i.curso }}</p>
+                        <p class="text-xs text-tinta/60">{{ i.nivel }}</p>
+                    </td>
+                    <td class="hidden whitespace-nowrap px-3 py-3 md:table-cell">
+                        {{ i.fecha_inscripcion.strftime("%d/%m/%Y") }}
+                        <p class="text-xs text-tinta/60">Desde {{ meses.get(i.mes_inicio, i.mes_inicio) }}</p>
+                    </td>
+                    <td class="hidden px-3 py-3 md:table-cell">
+                        {{ "%g" | format(i.porcentaje_descuento) }} %
+                        <p class="text-xs text-tinta/60">{{ i.orden_hermano }}.º hijo</p>
+                    </td>
+                    <td class="hidden px-3 py-3 sm:table-cell">
+                        {% if i.cuotas %}
+                            {{ i.cuotas }}
+                        {% else %}
+                            <span class="whitespace-nowrap rounded-full bg-sol-claro px-2 py-0.5 text-xs font-semibold text-sol-oscuro">Sin cuotas</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 pl-3 pr-4 sm:pr-6">
+                        {{ etiqueta(i.estado) }}
+                        {% if i.fecha_retiro %}<p class="mt-1 text-xs text-tinta/60">{{ i.fecha_retiro.strftime("%d/%m/%Y") }}</p>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="px-6 py-12 text-center text-tinta/60">No hay inscripciones con esos filtros.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if r.total %}
+    {% set desde = (r.pagina - 1) * r.por_pagina + 1 %}
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-hoja-claro px-4 py-4 text-sm sm:px-6">
+        <p class="text-tinta/70">Mostrando <b>{{ desde }}–{{ desde + r.inscripciones | length - 1 }}</b> de <b>{{ r.total }}</b> · Página {{ r.pagina }} de {{ r.paginas }}</p>
+        <div class="flex gap-2">
+            <a href="{{ enlace(pagina=r.pagina - 1) }}"
+               class="flex items-center gap-1 rounded-xl bg-hoja-claro px-3 py-2 font-medium hover:bg-hoja {{ 'pointer-events-none opacity-40' if r.pagina <= 1 }}">
+                <i data-lucide="chevron-left" class="h-4 w-4"></i> Anterior</a>
+            <a href="{{ enlace(pagina=r.pagina + 1) }}"
+               class="flex items-center gap-1 rounded-xl bg-hoja-claro px-3 py-2 font-medium hover:bg-hoja {{ 'pointer-events-none opacity-40' if r.pagina >= r.paginas }}">
+                Siguiente <i data-lucide="chevron-right" class="h-4 w-4"></i></a>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Cambiar el estado filtra de inmediato (sin presionar "Filtrar")
+    document.querySelector('#form-filtros select[name="estado"]')
+        .addEventListener('change', (e) => e.target.form.submit());
+</script>
+{% endblock %}

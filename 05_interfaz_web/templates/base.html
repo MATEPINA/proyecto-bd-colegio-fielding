@@ -15,10 +15,10 @@
     {# Íconos (Lucide): se usan así: <i data-lucide="users"></i> #}
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <style>
-        /* Barra de desplazamiento delgada y discreta para el menú lateral */
-        .barra-fina { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
-    </style>
+    {# Estilo "IA" (modo nocturno): colores como variables + fondo, vidrio y brillos.
+       Al imprimir, todo vuelve a blanco. Ver static/css/tema_ia.css #}
+    <script src="{{ url_for('static', filename='js/tema_ia.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tema_ia.css') }}">
 </head>
 
 {# ----------------------------------------------------------------------
@@ -68,29 +68,42 @@
     ]}
 ] %}
 
-<body class="min-h-screen bg-hoja-claro font-sans text-tinta">
-<div class="flex min-h-screen gap-4 lg:p-4">
+<body class="tema-ia min-h-screen bg-hoja-claro font-sans text-tinta">
+
+{# Capa decorativa del fondo: auroras, cuadrícula y partículas (no se puede hacer clic en ella) #}
+<div class="capa-ia pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+    <div class="aurora aurora-1"></div>
+    <div class="aurora aurora-2"></div>
+    <div class="aurora aurora-3"></div>
+    <div class="cuadricula"></div>
+    <div id="particulas" class="absolute inset-0"></div>
+</div>
+
+<div class="relative flex min-h-screen gap-4 lg:p-4">
 
     {# ================= MENÚ LATERAL ================= #}
     <aside id="menu-lateral"
-           class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-gradient-to-b from-verde via-verde-medio to-verde-oscuro text-white shadow-xl transition-transform duration-200 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:translate-x-0 lg:rounded-3xl">
+           class="menu-ia fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col overflow-hidden text-white transition-transform duration-200 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:translate-x-0 lg:rounded-3xl">
 
         {# Logo dentro de una "píldora" clara, como en los diseños de referencia #}
-        <a href="/" class="mx-4 mt-4 block overflow-hidden rounded-2xl bg-[#F7F7F7] p-1 shadow-md">
-            <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}"
-                 alt="Logo Colegio Fielding Bolivia" class="h-28 w-full scale-110 object-contain">
+        <a href="/" class="logo-ia anillo-ia mx-auto mt-6 block h-36 w-36 rounded-[2rem] shadow-2xl"
+           title="Inicio">
+            <span class="block h-full w-full overflow-hidden rounded-[2rem]">
+                <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}" alt="Logo Colegio Fielding Bolivia">
+            </span>
         </a>
 
         {# Rol del usuario #}
         {% if usuario.rol %}
-        <div class="mx-4 mt-4 flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs">
+        <div class="relative mx-4 mt-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.06] px-3 py-2 text-xs">
             <i data-lucide="shield-check" class="h-4 w-4 text-sol"></i>
-            <span>{{ nombres_rol.get(usuario.rol, usuario.rol) }}</span>
+            <span class="flex-1">{{ nombres_rol.get(usuario.rol, usuario.rol) }}</span>
+            <span class="latido h-2 w-2 rounded-full bg-sol" title="En línea"></span>
         </div>
         {% endif %}
 
         {# Opciones del menú, filtradas según el rol #}
-        <nav class="barra-fina mt-2 flex-1 overflow-y-auto px-3 pb-4">
+        <nav class="barra-fina relative mt-2 flex-1 overflow-y-auto px-3 pb-4">
             {% for grupo in menu %}
                 {# Guardamos en "visibles" solo las opciones permitidas para este rol #}
                 {% set visibles = [] %}
@@ -98,12 +111,12 @@
                     {% set _ = visibles.append(opcion) %}
                 {% endfor %}
                 {% if visibles %}
-                    <p class="mb-1 mt-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/50">{{ grupo.seccion }}</p>
+                    <p class="mb-1 mt-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/40">{{ grupo.seccion }}</p>
                     {% for opcion in visibles %}
                         {% set activa = request.path == opcion.url or (opcion.url != "/" and request.path.startswith(opcion.url)) %}
                         <a href="{{ opcion.url }}"
-                           class="mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition
-                                  {{ 'bg-sol font-semibold text-verde-oscuro shadow-md' if activa else 'text-white/85 hover:bg-white/10 hover:text-white' }}">
+                           class="mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition duration-200
+                                  {{ 'bg-gradient-to-r from-sol to-[#F2C94C] font-semibold text-verde-oscuro shadow-[0_0_24px_-4px_rgba(249,216,87,.65)]' if activa else 'text-white/75 hover:translate-x-1 hover:bg-white/10 hover:text-white' }}">
                             <i data-lucide="{{ opcion.icono }}" class="h-5 w-5"></i>
                             {{ opcion.texto }}
                         </a>
@@ -115,7 +128,7 @@
         {# Cerrar sesión: es un formulario POST (no un enlace) para que
            ninguna otra página pueda cerrarte la sesión con un simple link. #}
         {% if usuario.rol %}
-        <form method="post" action="{{ url_for('auth.logout') }}" class="border-t border-white/10 p-3">
+        <form method="post" action="{{ url_for('auth.logout') }}" class="relative border-t border-white/10 p-3">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/85 transition hover:bg-white/10">
                 <i data-lucide="log-out" class="h-5 w-5"></i>
@@ -132,20 +145,20 @@
     <div class="flex min-w-0 flex-1 flex-col">
 
         {# Encabezado superior #}
-        <header class="flex items-center gap-3 px-4 py-4 lg:px-2">
+        <header class="vidrio-ia relative z-20 mx-4 mt-4 flex items-center gap-3 rounded-2xl px-4 py-3 lg:mx-2 lg:mt-0">
             <button id="boton-menu" class="rounded-xl bg-white p-2 shadow-sm lg:hidden" aria-label="Abrir menú">
                 <i data-lucide="menu" class="h-5 w-5"></i>
             </button>
 
             <div class="min-w-0 flex-1">
-                <h1 class="truncate text-xl font-bold text-verde-oscuro sm:text-2xl">
+                <h1 class="texto-ia truncate text-xl font-bold sm:text-2xl">
                     {% block encabezado %}Hola, {{ usuario.nombre }}{% endblock %}
                 </h1>
                 <p class="truncate text-sm text-tinta/70">{% block subtitulo %}Sistema de Gestión Académica, Inscripciones y Cobros{% endblock %}</p>
             </div>
 
             {% if gestion %}
-            <span class="hidden items-center gap-1 rounded-full bg-sol-claro px-3 py-1 text-xs font-semibold text-sol-oscuro sm:flex">
+            <span class="hidden items-center gap-1 rounded-full border border-sol/30 bg-sol-claro px-3 py-1 text-xs font-semibold text-sol-oscuro shadow-[0_0_18px_-6px_rgba(249,216,87,.6)] sm:flex">
                 <i data-lucide="calendar" class="h-4 w-4"></i> Gestión {{ gestion }}
             </span>
             {% endif %}
@@ -154,7 +167,7 @@
             {% if usuario.rol %}
             <div class="relative">
                 <button id="boton-usuario" class="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 shadow-sm transition hover:shadow">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-verde text-sm font-bold text-white">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-verde to-verde-medio text-sm font-bold text-white shadow-[0_0_14px_-2px_rgba(249,216,87,.55)] ring-2 ring-sol/50">
                         {{ usuario.nombre[:1] | upper }}
                     </span>
                     <span class="hidden text-sm font-medium sm:block">{{ usuario.nombre }}</span>
@@ -180,7 +193,7 @@
         {# Mensajes de aviso (ej. "Estudiante guardado") que enviará Flask #}
         {% with mensajes = get_flashed_messages(with_categories=true) %}
             {% if mensajes %}
-            <div class="space-y-2 px-4 lg:px-2">
+            <div class="mt-3 space-y-2 px-4 lg:px-2">
                 {% for categoria, texto in mensajes %}
                     <div class="rounded-2xl px-4 py-3 text-sm shadow-sm
                                 {{ 'bg-red-50 text-red-700' if categoria == 'error' else 'bg-verde-claro text-verde-oscuro' }}">
@@ -192,7 +205,7 @@
         {% endwith %}
 
         {# Aquí cada página pone su propio contenido #}
-        <main class="flex-1 px-4 pb-6 pt-2 lg:px-2">
+        <main class="entrada flex-1 px-4 pb-6 pt-4 lg:px-2">
             {% block contenido %}{% endblock %}
         </main>
     </div>

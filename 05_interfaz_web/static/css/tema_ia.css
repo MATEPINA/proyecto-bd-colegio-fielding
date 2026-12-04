@@ -1,0 +1,171 @@
+/* ==========================================================================
+   tema_ia.css - ESTILO "IA" (modo nocturno) del sitio.
+   Lo usan base.html (todas las páginas con menú) y cobros/recibo.html.
+   - En PANTALLA: fondo verde nocturno, auroras, vidrio y brillos.
+   - Al IMPRIMIR: todo vuelve a papel blanco y texto oscuro.
+   Va junto con static/js/tema_ia.js (que convierte algunos colores en variables).
+   ========================================================================== */
+/* Valores ORIGINALES (los que se usan al imprimir) */
+:root {
+    --ia-tinta: 77 77 77;        --ia-hoja-claro: 242 243 238;  --ia-hoja: 197 201 184;
+    --ia-verde-claro: 232 243 232; --ia-sol-claro: 255 246 209; --ia-sol-oscuro: 184 154 30;
+}
+
+/* =================== SOLO EN PANTALLA =================== */
+@media screen {
+    :root {
+        color-scheme: dark;      /* listas, calendarios y barras nativas en oscuro */
+        --ia-tinta: 221 230 221;   --ia-hoja-claro: 26 42 28;   --ia-hoja: 52 76 56;
+        --ia-verde-claro: 30 64 34; --ia-sol-claro: 62 54 20;   --ia-sol-oscuro: 246 214 92;
+        scrollbar-color: rgba(255,255,255,.18) transparent;
+    }
+
+    /* Fondo: verde casi negro con luces difuminadas */
+    body.tema-ia {
+        background:
+            radial-gradient(ellipse at 15% -10%, rgba(46,125,50,.30), transparent 55%),
+            radial-gradient(ellipse at 110% 110%, rgba(249,216,87,.10), transparent 50%),
+            #0B170C;
+    }
+    .aurora { position: absolute; border-radius: 9999px; filter: blur(110px); will-change: transform; }
+    .aurora-1 { width: 40rem; height: 40rem; background: #2E7D32; top: -14rem; left: -8rem; opacity: .35; animation: flotar-1 20s ease-in-out infinite; }
+    .aurora-2 { width: 28rem; height: 28rem; background: #F9D857; bottom: -12rem; right: -8rem; opacity: .14; animation: flotar-2 24s ease-in-out infinite; }
+    .aurora-3 { width: 34rem; height: 34rem; background: #24632A; top: 40%; left: 55%; opacity: .25; animation: flotar-3 28s ease-in-out infinite; }
+    @keyframes flotar-1 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(7rem,5rem) scale(1.15); } }
+    @keyframes flotar-2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-6rem,-6rem) scale(1.2); } }
+    @keyframes flotar-3 { 0%,100% { transform: translate(-50%,-50%) scale(1); } 50% { transform: translate(-38%,-58%) scale(.85); } }
+    .capa-ia { z-index: -1; }
+    .cuadricula {
+        position: absolute; inset: 0;
+        background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+                          linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+        background-size: 52px 52px;
+        mask-image: radial-gradient(ellipse at 60% 30%, #000 20%, transparent 70%);
+        -webkit-mask-image: radial-gradient(ellipse at 60% 30%, #000 20%, transparent 70%);
+    }
+    .particula {
+        position: absolute; bottom: -10px; border-radius: 9999px; background: #F9D857;
+        box-shadow: 0 0 10px 2px rgba(249,216,87,.55); animation: subir linear infinite;
+    }
+    @keyframes subir { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: .7; } 100% { transform: translateY(-105vh); opacity: 0; } }
+
+    /* Menú lateral de vidrio, con una luz que respira arriba */
+    .menu-ia {
+        background: linear-gradient(180deg, rgba(46,125,50,.30) 0%, rgba(18,38,20,.70) 45%, rgba(9,20,10,.88) 100%);
+        backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+        border: 1px solid rgba(255,255,255,.08);
+        box-shadow: 0 0 50px -12px rgba(46,125,50,.55), inset 0 1px 0 rgba(255,255,255,.08);
+    }
+    .menu-ia::before {
+        content: ""; position: absolute; top: -6rem; left: 50%; width: 14rem; height: 14rem; transform: translateX(-50%);
+        background: radial-gradient(circle, rgba(249,216,87,.30), transparent 65%); pointer-events: none;
+        animation: respirar 5s ease-in-out infinite;
+    }
+    @keyframes respirar { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
+
+    /* Encabezado de vidrio */
+    .vidrio-ia {
+        background: rgba(255,255,255,.04);
+        backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+        border: 1px solid rgba(255,255,255,.08);
+    }
+
+    /* Título con degradado verde claro → sol que se desliza */
+    .texto-ia {
+        background: linear-gradient(90deg, #E8F3E8, #F9D857, #9BE29F, #E8F3E8);
+        background-size: 250% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+        animation: deslizar 8s linear infinite;
+    }
+    @keyframes deslizar { to { background-position: 250% center; } }
+
+    /* ---- Tarjetas blancas de TODAS las páginas → vidrio oscuro ---- */
+    body.tema-ia .bg-white { background-color: rgba(255,255,255,.045); }
+    body.tema-ia .bg-white:not(input):not(select):not(textarea):not(button) {
+        backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), 0 20px 50px -28px rgba(0,0,0,.8);
+        transition: box-shadow .3s ease, background-color .3s ease;
+    }
+    body.tema-ia .rounded-3xl.bg-white:hover {
+        box-shadow: inset 0 0 0 1px rgba(249,216,87,.18), 0 0 40px -12px rgba(46,125,50,.55), 0 20px 50px -28px rgba(0,0,0,.8);
+    }
+    body.tema-ia .hover\:bg-white:hover,
+    body.tema-ia .focus\:bg-white:focus,
+    body.tema-ia .has-\[\:checked\]\:bg-white:has(:checked) { background-color: rgba(255,255,255,.10); }
+    body.tema-ia #menu-usuario { background: rgba(14,28,16,.94); box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 25px 60px -15px rgba(0,0,0,.9); }
+
+    /* Textos verdes oscuros → claros (si no, no se leerían sobre el fondo oscuro) */
+    body.tema-ia .text-verde-oscuro { color: #EAF5EA; }
+    body.tema-ia .text-verde,
+    body.tema-ia .hover\:text-verde:hover,
+    body.tema-ia .group:hover .group-hover\:text-verde { color: #8EDB92; }
+    /* ...pero dentro de botones y tarjetas AMARILLAS se queda oscuro */
+    body.tema-ia .bg-sol, body.tema-ia .from-sol { --ia-tinta: 60 60 40; }
+    body.tema-ia .bg-sol.text-verde-oscuro, body.tema-ia .from-sol.text-verde-oscuro,
+    body.tema-ia .bg-sol .text-verde-oscuro, body.tema-ia .from-sol .text-verde-oscuro { color: #1B3A1D; }
+
+    /* Avisos rojos y azules en versión nocturna */
+    body.tema-ia .bg-red-50, body.tema-ia .hover\:bg-red-50:hover { background-color: rgba(239,68,68,.13); }
+    body.tema-ia .hover\:bg-red-100:hover { background-color: rgba(239,68,68,.22); }
+    body.tema-ia .text-red-600, body.tema-ia .text-red-700, body.tema-ia .hover\:text-red-600:hover { color: #FCA5A5; }
+    body.tema-ia .bg-sky-50 { background-color: rgba(56,189,248,.12); }
+    body.tema-ia .text-sky-700 { color: #7DD3FC; }
+
+    /* Tarjetas de color (verde / amarillo): un halo de luz */
+    body.tema-ia .bg-gradient-to-br.shadow-lg { box-shadow: 0 0 45px -12px rgba(46,125,50,.65), inset 0 1px 0 rgba(255,255,255,.18); }
+    body.tema-ia .bg-gradient-to-br.from-sol.shadow-lg { box-shadow: 0 0 45px -10px rgba(249,216,87,.55), inset 0 1px 0 rgba(255,255,255,.35); }
+
+    /* Botones verdes: brillo al pasar el mouse */
+    body.tema-ia .bg-verde:not(.h-2\.5):not(.h-full) { transition: box-shadow .25s, transform .25s, background-color .25s; }
+    body.tema-ia a.bg-verde:hover, body.tema-ia button.bg-verde:hover { box-shadow: 0 0 22px -4px rgba(46,125,50,.95); }
+
+    /* Entrada suave del contenido de cada página (uno tras otro) */
+    .entrada > * { animation: aparecer .7s cubic-bezier(.2,.7,.2,1) both; }
+    .entrada > *:nth-child(2) { animation-delay: .08s; }
+    .entrada > *:nth-child(3) { animation-delay: .16s; }
+    .entrada > *:nth-child(4) { animation-delay: .24s; }
+    .entrada > *:nth-child(n+5) { animation-delay: .32s; }
+    @keyframes aparecer { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+    /* Punto "en línea" que late */
+    .latido { animation: latido 2s ease-out infinite; }
+    @keyframes latido { 0% { box-shadow: 0 0 0 0 rgba(249,216,87,.7); } 100% { box-shadow: 0 0 0 9px rgba(249,216,87,0); } }
+
+    .barra-fina { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+}
+
+/* Accesibilidad: "reducir movimiento" en Windows apaga las animaciones */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; }
+}
+
+/* =================== AL IMPRIMIR =================== */
+@media print {
+    .capa-ia { display: none !important; }
+    body { background: white !important; color-scheme: light; }
+}
+
+/* =================== LOGO INTEGRADO (pantalla e impresión) ===================
+   El archivo del logo NO se modifica. Su fondo es gris claro (#F7F7F7);
+   con "mix-blend-mode: multiply" ese gris se funde con un degradado suave
+   crema → verde claro (los mismos colores del colegio), y el árbol queda igual. */
+.logo-ia { background: linear-gradient(135deg, #FFF6D1 0%, #F7F7F7 45%, #DDEFDD 100%); }
+/* con anillo, el fondo claro va en la capa interior (si no, el anillo tiñe el logo) */
+.anillo-ia.logo-ia > span { background: linear-gradient(135deg, #FFF6D1 0%, #F7F7F7 45%, #DDEFDD 100%); }
+.logo-ia img { mix-blend-mode: multiply; width: 100%; height: 100%; object-fit: cover; transform: scale(1.16); }
+
+@media screen {
+    /* Anillo de luz verde y dorado que gira alrededor del logo */
+    .anillo-ia { position: relative; isolation: isolate; }
+    .anillo-ia::before {
+        content: ""; position: absolute; inset: -3px; z-index: -1; border-radius: inherit;
+        background: conic-gradient(from var(--angulo-ia), #F9D857, #2E7D32, #9BE29F, #F9D857);
+        animation: girar-ia 6s linear infinite;
+    }
+    .anillo-ia::after {
+        content: ""; position: absolute; inset: -14px; z-index: -2; border-radius: inherit;
+        background: radial-gradient(circle, rgba(249,216,87,.45), rgba(46,125,50,.35) 45%, transparent 70%);
+        filter: blur(14px); animation: respirar 5s ease-in-out infinite;
+    }
+}
+@property --angulo-ia { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes girar-ia { to { --angulo-ia: 360deg; } }

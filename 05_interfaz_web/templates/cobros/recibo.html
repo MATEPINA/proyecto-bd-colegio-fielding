@@ -18,6 +18,9 @@
     <title>Recibo {{ recibo.numero_recibo }} · Colegio Fielding Bolivia</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="{{ url_for('static', filename='js/tailwind.config.js') }}"></script>
+    {# Mismo estilo "IA" que el resto del sitio; al imprimir vuelve a papel blanco #}
+    <script src="{{ url_for('static', filename='js/tema_ia.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tema_ia.css') }}">
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         @page { size: A5 landscape; margin: 10mm; }
@@ -27,10 +30,19 @@
 {% macro bs(monto) -%}
     Bs {{ "{:,.2f}".format(monto or 0).replace(",", "X").replace(".", ",").replace("X", ".") }}
 {%- endmacro %}
-<body class="min-h-screen bg-hoja-claro p-4 font-sans text-tinta print:bg-white print:p-0">
+<body class="tema-ia min-h-screen bg-hoja-claro p-4 font-sans text-tinta print:bg-white print:p-0">
+
+    {# Fondo decorativo (auroras, cuadrícula, partículas). No se imprime. #}
+    <div class="capa-ia pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+        <div class="aurora aurora-1"></div>
+        <div class="aurora aurora-2"></div>
+        <div class="aurora aurora-3"></div>
+        <div class="cuadricula"></div>
+        <div id="particulas" class="absolute inset-0"></div>
+    </div>
 
     {# --------- Barra de acciones (NO se imprime) --------- #}
-    <div class="mx-auto mb-4 flex max-w-3xl flex-wrap items-center gap-2 print:hidden">
+    <div class="vidrio-ia mx-auto mb-4 flex max-w-3xl flex-wrap items-center gap-2 rounded-2xl p-2 print:hidden">
         <a href="{{ url_for('cobros.caja') }}"
            class="inline-flex items-center gap-1 rounded-xl bg-white px-3 py-2 text-sm font-medium text-tinta/80 shadow-sm hover:text-verde">
             <i data-lucide="arrow-left" class="h-4 w-4"></i> Volver a caja
@@ -55,9 +67,10 @@
 
     {# ------------------------- EL RECIBO ------------------------- #}
     <article class="mx-auto max-w-3xl overflow-hidden rounded-3xl bg-white shadow-sm print:max-w-none print:rounded-none print:shadow-none">
-        <header class="flex flex-wrap items-center gap-4 border-b-4 border-sol bg-verde px-6 py-4 text-white">
-            <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}" alt="Logo"
-                 class="h-16 w-16 rounded-2xl bg-white object-contain p-1">
+        <header class="flex flex-wrap items-center gap-4 border-b-4 border-sol bg-gradient-to-r from-verde via-verde-medio to-verde-oscuro px-6 py-4 text-white">
+            <span class="logo-ia block h-16 w-16 shrink-0 overflow-hidden rounded-2xl ring-2 ring-sol/60 shadow-lg">
+                <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}" alt="Logo">
+            </span>
             <div class="flex-1">
                 <p class="text-lg font-bold leading-tight">Colegio Fielding Bolivia</p>
                 <p class="text-xs text-white/80">Recibo de pago · Caja</p>

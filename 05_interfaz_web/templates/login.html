@@ -9,6 +9,129 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="{{ url_for('static', filename='js/tailwind.config.js') }}"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* ==================================================================
+           ESTILO "IA": misma paleta del árbol del logo, pero en versión
+           nocturna: verdes muy profundos + luces difuminadas (verde y sol).
+           Todo es CSS puro: no usa librerías extra.
+           ================================================================== */
+
+        /* Fondo base: un verde casi negro, primo del verde-oscuro (#1B3A1D) */
+        .fondo-noche {
+            background:
+                radial-gradient(ellipse at 20% 0%, rgba(46,125,50,.35), transparent 55%),
+                radial-gradient(ellipse at 100% 100%, rgba(249,216,87,.12), transparent 50%),
+                #0B170C;
+        }
+
+        /* Auroras: manchas de color muy difuminadas (blur) que flotan despacio */
+        .aurora { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: .55; will-change: transform; }
+        .aurora-1 { width: 38rem; height: 38rem; background: #2E7D32; top: -12rem; left: -10rem; animation: flotar-1 18s ease-in-out infinite; }
+        .aurora-2 { width: 26rem; height: 26rem; background: #F9D857; bottom: -10rem; right: -6rem; opacity: .28; animation: flotar-2 22s ease-in-out infinite; }
+        .aurora-3 { width: 30rem; height: 30rem; background: #24632A; top: 35%; left: 40%; opacity: .45; animation: flotar-3 26s ease-in-out infinite; }
+        @keyframes flotar-1 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(6rem,4rem) scale(1.15); } }
+        @keyframes flotar-2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-5rem,-6rem) scale(1.2); } }
+        @keyframes flotar-3 { 0%,100% { transform: translate(-50%,-50%) scale(1); } 50% { transform: translate(-35%,-60%) scale(.85); } }
+
+        /* Cuadrícula tenue que se desvanece hacia los bordes (toque "tecnológico") */
+        .cuadricula {
+            position: absolute; inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+            background-size: 48px 48px;
+            mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+            -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+        }
+
+        /* Partículas de luz que suben (las crea el JavaScript de abajo) */
+        .particula {
+            position: absolute; bottom: -10px; border-radius: 9999px;
+            background: #F9D857; box-shadow: 0 0 10px 2px rgba(249,216,87,.6);
+            animation: subir linear infinite;
+        }
+        @keyframes subir {
+            0%   { transform: translateY(0); opacity: 0; }
+            10%  { opacity: .9; }
+            100% { transform: translateY(-105vh); opacity: 0; }
+        }
+
+        /* Texto con degradado sol → verde claro, con un brillo que se desliza */
+        .texto-brillo {
+            background: linear-gradient(90deg, #FFF6D1, #F9D857, #E8F3E8, #F9D857, #FFF6D1);
+            background-size: 200% auto;
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            animation: deslizar 6s linear infinite;
+        }
+        @keyframes deslizar { to { background-position: 200% center; } }
+
+        /* Tarjeta de vidrio con un borde de luz que gira alrededor */
+        .vidrio {
+            position: relative; isolation: isolate;
+            background: rgba(255,255,255,.06);
+            backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+            box-shadow: 0 30px 80px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+        }
+        .vidrio::before {           /* el borde luminoso */
+            content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; padding: 1px;
+            background: conic-gradient(from var(--angulo), transparent 0deg, rgba(249,216,87,.9) 60deg, rgba(46,125,50,.9) 140deg, transparent 220deg, transparent 360deg);
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor; mask-composite: exclude;
+            animation: girar 6s linear infinite;
+        }
+        .vidrio::after {            /* fino borde fijo para que siempre se vea el contorno */
+            content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+            border: 1px solid rgba(255,255,255,.08);
+        }
+        @property --angulo { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+        @keyframes girar { to { --angulo: 360deg; } }
+
+        /* Halo de luz detrás del logo, que "respira" */
+        .halo { animation: respirar 4s ease-in-out infinite; }
+        @keyframes respirar { 0%,100% { opacity: .55; transform: scale(1); } 50% { opacity: .9; transform: scale(1.08); } }
+
+        /* Botón con un destello que lo cruza */
+        .boton-brillo { position: relative; overflow: hidden; }
+        .boton-brillo::after {
+            content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+            background: linear-gradient(110deg, transparent, rgba(255,255,255,.35), transparent);
+            transform: skewX(-20deg); animation: destello 3.5s ease-in-out infinite;
+        }
+        @keyframes destello { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+
+        /* Entrada suave de los bloques al cargar la página */
+        .aparecer { opacity: 0; transform: translateY(16px); animation: aparecer .8s cubic-bezier(.2,.7,.2,1) forwards; }
+        @keyframes aparecer { to { opacity: 1; transform: none; } }
+
+        /* Punto "en línea" que late */
+        .latido { animation: latido 2s ease-out infinite; }
+        @keyframes latido { 0% { box-shadow: 0 0 0 0 rgba(249,216,87,.7); } 100% { box-shadow: 0 0 0 10px rgba(249,216,87,0); } }
+
+        /* Logo integrado: su fondo gris claro se funde (multiply) con un degradado
+           crema → verde claro, y un anillo de luz gira alrededor. El archivo no cambia. */
+        .logo-ia { background: linear-gradient(135deg, #FFF6D1 0%, #F7F7F7 45%, #DDEFDD 100%); }
+        /* con anillo, el fondo claro va en la capa interior (si no, el anillo tiñe el logo) */
+        .anillo-ia.logo-ia > span { background: linear-gradient(135deg, #FFF6D1 0%, #F7F7F7 45%, #DDEFDD 100%); }
+        .logo-ia img { mix-blend-mode: multiply; width: 100%; height: 100%; object-fit: cover; transform: scale(1.16); }
+        .anillo-ia { position: relative; isolation: isolate; }
+        .anillo-ia::before {
+            content: ""; position: absolute; inset: -3px; z-index: -1; border-radius: inherit;
+            background: conic-gradient(from var(--angulo), #F9D857, #2E7D32, #9BE29F, #F9D857);
+            animation: girar 6s linear infinite;
+        }
+        .anillo-ia::after {
+            content: ""; position: absolute; inset: -14px; z-index: -2; border-radius: inherit;
+            background: radial-gradient(circle, rgba(249,216,87,.45), rgba(46,125,50,.35) 45%, transparent 70%);
+            filter: blur(14px); animation: respirar 4s ease-in-out infinite;
+        }
+
+        /* Accesibilidad: si la persona pidió "reducir movimiento" en Windows, se apagan las animaciones */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; }
+            .aparecer { opacity: 1; transform: none; }
+        }
+    </style>
 </head>
 
 {# ==========================================================================
@@ -16,50 +139,77 @@
    NO usa base.html porque aquí todavía no hay usuario ni menú.
    Recibe desde auth.py:  username (para no tener que escribirlo de nuevo)
    ========================================================================== #}
-<body class="min-h-screen bg-hoja-claro font-sans text-tinta">
-<div class="flex min-h-screen">
+<body class="fondo-noche min-h-screen overflow-x-hidden font-sans text-white">
+
+{# ---------- Capa decorativa del fondo (no se puede hacer clic en ella) ---------- #}
+<div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+    <div class="aurora aurora-1"></div>
+    <div class="aurora aurora-2"></div>
+    <div class="aurora aurora-3"></div>
+    <div class="cuadricula"></div>
+    <div id="particulas" class="absolute inset-0"></div>
+</div>
+
+<div class="relative flex min-h-screen">
 
     {# ---------- Lado izquierdo: bienvenida (se oculta en celulares) ---------- #}
-    <section class="relative hidden w-1/2 overflow-hidden bg-gradient-to-br from-verde via-verde-medio to-verde-oscuro p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        {# Círculos decorativos: los "soles" amarillos del árbol #}
-        <div class="absolute -right-16 top-24 h-64 w-64 rounded-full bg-sol/20"></div>
-        <div class="absolute right-40 top-10 h-24 w-24 rounded-full bg-sol/30"></div>
-        <div class="absolute -bottom-20 -left-10 h-72 w-72 rounded-full bg-white/5"></div>
+    <section class="hidden w-1/2 p-12 lg:flex lg:flex-col lg:justify-between">
 
-        <div class="relative flex items-center gap-2 text-sm font-semibold text-sol">
+        <div class="aparecer flex items-center gap-2 text-sm font-semibold text-sol">
             <i data-lucide="sprout" class="h-5 w-5"></i> Colegio Fielding Bolivia
         </div>
 
-        <div class="relative max-w-md">
-            <h1 class="text-4xl font-bold leading-tight">Sistema de Gestión Académica, Inscripciones y Cobros</h1>
-            <p class="mt-4 text-white/80">Un solo lugar para el personal del colegio: estudiantes, cobros, calificaciones y asistencia.</p>
+        <div class="max-w-lg">
+            <span class="aparecer inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/80 backdrop-blur" style="animation-delay:.1s">
+                <span class="latido h-2 w-2 rounded-full bg-sol"></span> Sistema en línea · Gestión {{ gestion or 2026 }}
+            </span>
 
-            <ul class="mt-8 space-y-3 text-sm">
-                <li class="flex items-center gap-3"><span class="rounded-lg bg-white/10 p-2"><i data-lucide="landmark" class="h-4 w-4 text-sol"></i></span> Dirección: visión general del colegio</li>
-                <li class="flex items-center gap-3"><span class="rounded-lg bg-white/10 p-2"><i data-lucide="wallet" class="h-4 w-4 text-sol"></i></span> Secretaría / Caja: inscripciones y cobros</li>
-                <li class="flex items-center gap-3"><span class="rounded-lg bg-white/10 p-2"><i data-lucide="book-open" class="h-4 w-4 text-sol"></i></span> Docentes: calificaciones y asistencia</li>
+            <h1 class="aparecer mt-5 text-5xl font-bold leading-tight tracking-tight" style="animation-delay:.2s">
+                Sistema de <span class="texto-brillo">Gestión Académica</span>, Inscripciones y Cobros
+            </h1>
+            <p class="aparecer mt-4 text-lg text-white/65" style="animation-delay:.3s">
+                Un solo lugar para el personal del colegio: estudiantes, cobros, calificaciones y asistencia.
+            </p>
+
+            <ul class="mt-10 space-y-3 text-sm">
+                {% for icono, titulo, texto in [
+                    ("landmark",  "Dirección",         "visión general del colegio"),
+                    ("wallet",    "Secretaría / Caja", "inscripciones y cobros"),
+                    ("book-open", "Docentes",          "calificaciones y asistencia")
+                ] %}
+                <li class="aparecer group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[.04] p-3 backdrop-blur transition duration-300 hover:-translate-y-0.5 hover:border-sol/40 hover:bg-white/[.08] hover:shadow-[0_0_30px_-5px_rgba(249,216,87,.35)]"
+                    style="animation-delay: {{ 0.4 + loop.index0 * 0.1 }}s">
+                    <span class="rounded-xl bg-gradient-to-br from-verde to-verde-oscuro p-2.5 shadow-lg shadow-verde/40 ring-1 ring-white/10">
+                        <i data-lucide="{{ icono }}" class="h-4 w-4 text-sol"></i>
+                    </span>
+                    <span><b class="font-semibold text-white">{{ titulo }}:</b> <span class="text-white/70">{{ texto }}</span></span>
+                </li>
+                {% endfor %}
             </ul>
         </div>
 
-        <p class="relative text-xs text-white/50">Acceso exclusivo para el personal autorizado.</p>
+        <p class="aparecer text-xs text-white/40" style="animation-delay:.8s">Acceso exclusivo para el personal autorizado.</p>
     </section>
 
     {# ---------- Lado derecho: formulario ---------- #}
-    <main class="flex w-full items-center justify-center p-6 lg:w-1/2">
-        <div class="w-full max-w-sm">
+    <main class="flex w-full items-center justify-center p-5 sm:p-8 lg:w-1/2">
+        <div class="vidrio aparecer w-full max-w-sm rounded-[2rem] p-7 sm:p-8" style="animation-delay:.15s">
 
-            <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}"
-                 alt="Logo Colegio Fielding Bolivia"
-                 class="mx-auto h-40 w-auto rounded-3xl mix-blend-multiply">
+            {# Logo (el mismo archivo de siempre) con un halo de luz detrás #}
+            <div class="logo-ia anillo-ia mx-auto h-36 w-36 rounded-[2rem] shadow-2xl">
+                <span class="block h-full w-full overflow-hidden rounded-[2rem]">
+                    <img src="{{ url_for('static', filename='img/logo_fielding.jpg') }}" alt="Logo Colegio Fielding Bolivia">
+                </span>
+            </div>
 
-            <h2 class="mt-4 text-center text-2xl font-bold text-verde-oscuro">Iniciar sesión</h2>
-            <p class="mt-1 text-center text-sm text-tinta/70">Ingresa con tu usuario del colegio</p>
+            <h2 class="mt-6 text-center text-2xl font-bold">Iniciar sesión</h2>
+            <p class="mt-1 text-center text-sm text-white/60">Ingresa con tu usuario del colegio</p>
 
             {# Mensajes enviados por auth.py con flash() #}
             {% with mensajes = get_flashed_messages(with_categories=true) %}
                 {% for categoria, texto in mensajes %}
-                    <div class="mt-5 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm
-                                {{ 'bg-red-50 text-red-700' if categoria == 'error' else 'bg-verde-claro text-verde-oscuro' }}"
+                    <div class="mt-5 flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm backdrop-blur
+                                {{ 'border-red-400/30 bg-red-500/15 text-red-200' if categoria == 'error' else 'border-verde/40 bg-verde/20 text-verde-claro' }}"
                          role="alert">
                         <i data-lucide="{{ 'circle-alert' if categoria == 'error' else 'circle-check' }}" class="h-4 w-4 shrink-0"></i>
                         {{ texto }}
@@ -73,37 +223,37 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <div>
-                    <label for="username" class="mb-1 block text-sm font-medium">Usuario</label>
+                    <label for="username" class="mb-1.5 block text-sm font-medium text-white/80">Usuario</label>
                     <div class="relative">
-                        <i data-lucide="user" class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-tinta/40"></i>
+                        <i data-lucide="user" class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-white/40"></i>
                         <input id="username" name="username" type="text" value="{{ username }}"
                                required autofocus autocomplete="username" placeholder="ej. andrea.alcons"
-                               class="w-full rounded-xl border border-hoja bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-verde focus:ring-2 focus:ring-verde/20">
+                               class="w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-10 pr-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-sol/60 focus:bg-white/10 focus:shadow-[0_0_0_4px_rgba(249,216,87,.12),0_0_24px_-4px_rgba(249,216,87,.45)]">
                     </div>
                 </div>
 
                 <div>
-                    <label for="contrasena" class="mb-1 block text-sm font-medium">Contraseña</label>
+                    <label for="contrasena" class="mb-1.5 block text-sm font-medium text-white/80">Contraseña</label>
                     <div class="relative">
-                        <i data-lucide="lock" class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-tinta/40"></i>
+                        <i data-lucide="lock" class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-white/40"></i>
                         <input id="contrasena" name="contrasena" type="password"
                                required autocomplete="current-password" placeholder="••••••••"
-                               class="w-full rounded-xl border border-hoja bg-white py-2.5 pl-10 pr-11 text-sm outline-none transition focus:border-verde focus:ring-2 focus:ring-verde/20">
+                               class="w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-10 pr-11 text-sm text-white placeholder-white/30 outline-none transition focus:border-sol/60 focus:bg-white/10 focus:shadow-[0_0_0_4px_rgba(249,216,87,.12),0_0_24px_-4px_rgba(249,216,87,.45)]">
                         {# Botón para mostrar u ocultar la contraseña #}
                         <button type="button" id="ver-contrasena" aria-label="Mostrar contraseña"
-                                class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-tinta/50 transition hover:bg-hoja-claro hover:text-verde">
+                                class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-white/50 transition hover:bg-white/10 hover:text-sol">
                             <i data-lucide="eye" class="h-5 w-5"></i>
                         </button>
                     </div>
                 </div>
 
                 <button type="submit"
-                        class="flex w-full items-center justify-center gap-2 rounded-xl bg-verde py-3 text-sm font-semibold text-white shadow-lg shadow-verde/30 transition hover:bg-verde-medio">
-                    Ingresar <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                        class="boton-brillo group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-verde via-[#3a9a3f] to-verde-medio py-3 text-sm font-semibold text-white shadow-[0_10px_30px_-8px_rgba(46,125,50,.8)] ring-1 ring-white/15 transition hover:-translate-y-0.5 hover:shadow-[0_14px_40px_-6px_rgba(46,125,50,.95),0_0_20px_-4px_rgba(249,216,87,.5)]">
+                    Ingresar <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-1"></i>
                 </button>
             </form>
 
-            <p class="mt-6 text-center text-xs text-tinta/60">¿Olvidaste tu contraseña? Comunícate con Dirección.</p>
+            <p class="mt-6 text-center text-xs text-white/50">¿Olvidaste tu contraseña? Comunícate con Dirección.</p>
         </div>
     </main>
 </div>
@@ -121,6 +271,20 @@
         botonVer.innerHTML = `<i data-lucide="${oculta ? 'eye-off' : 'eye'}" class="h-5 w-5"></i>`;
         lucide.createIcons();
     });
+
+    // Partículas de luz: 18 puntitos con tamaño, posición y velocidad al azar
+    const capa = document.getElementById('particulas');
+    for (let i = 0; i < 18; i++) {
+        const p = document.createElement('span');
+        const tam = 2 + Math.random() * 3;
+        p.className = 'particula';
+        p.style.width = p.style.height = tam + 'px';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.animationDuration = 10 + Math.random() * 14 + 's';
+        p.style.animationDelay = -Math.random() * 20 + 's';
+        p.style.opacity = .3 + Math.random() * .6;
+        capa.appendChild(p);
+    }
 </script>
 </body>
 </html>

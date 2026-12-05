@@ -59770,4 +59770,79 @@ INSERT INTO asistencia (id_inscripcion, id_asignacion, fecha, estado, observacio
 (44, 208, '2026-11-19', 'Presente', NULL),
 (44, 208, '2026-11-26', 'Presente', NULL);
 
+-- ============================================================================
+-- 10. CORRECCIÓN: ELIMINACIÓN DEL ALUMNO OYENTE (decisión del 04/12/2026)
+-- ============================================================================
+-- El único alumno con estado 'Oyente' (CORREA SORIA SALVADOR JHAIR, 1ro Primaria,
+-- tutor FAMILIA CORREA SORIA) tenía cobros y pagos incoherentes con su condición
+-- de oyente. El equipo decidió quitarlo de la base junto con todo lo que depende
+-- de él: 4 detalles de recibo, 4 recibos, 6 cargos, 15 calificaciones,
+-- 37 asistencias, su inscripción, el estudiante y su tutor (no tiene otros hijos).
+--
+-- Por qué se borra aquí y no quitando sus líneas de arriba: los IDs IDENTITY se
+-- asignan por orden de inserción; quitar sus filas correría los IDs de todas las
+-- siguientes y rompería las referencias (id_tutor, id_estudiante, id_cargo...).
+-- Borrándolo al final, la base queda IGUAL a la oficial (Neon), con los mismos IDs.
+--
+-- Resultado esperado: 282 estudiantes, 282 inscripciones, 1670 recibos,
+-- 2636 detalles de recibo, 11513 calificaciones, 39208 asistencias.
+-- (Los conteos de los títulos de las secciones 3 y 4 son anteriores a este borrado.)
+DO $$
+DECLARE
+    v_insc     INT;
+    v_est      INT;
+    v_tutor    INT;
+    v_recibos  INT[];
+    v_n        INT;
+BEGIN
+    -- Comprobación: debe existir exactamente 1 oyente
+    SELECT COUNT(*) INTO v_n FROM inscripcion WHERE estado = 'Oyente';
+    IF v_n <> 1 THEN
+        RAISE EXCEPTION 'Se esperaba 1 oyente y hay %. No se cargó nada.', v_n;
+    END IF;
+
+    SELECT i.id_inscripcion, i.id_estudiante, e.id_tutor
+      INTO v_insc, v_est, v_tutor
+      FROM inscripcion i JOIN estudiante e ON e.id_estudiante = i.id_estudiante
+     WHERE i.estado = 'Oyente';
+
+    -- Recibos donde aparece
+    v_recibos := ARRAY(
+        SELECT DISTINCT dr.id_recibo
+          FROM detalle_recibo dr JOIN cargo_estudiante ce ON ce.id_cargo = dr.id_cargo
+         WHERE ce.id_inscripcion = v_insc);
+
+    -- Comprobación: esos recibos no deben tener pagos de otros alumnos
+    IF EXISTS (SELECT 1 FROM detalle_recibo dr JOIN cargo_estudiante ce ON ce.id_cargo = dr.id_cargo
+                WHERE dr.id_recibo = ANY (v_recibos) AND ce.id_inscripcion <> v_insc) THEN
+        RAISE EXCEPTION 'Un recibo del oyente incluye pagos de otro alumno. No se cargó nada.';
+    END IF;
+
+    -- 1) Líneas de recibo (hijas de cargo y de recibo)
+    DELETE FROM detalle_recibo
+     WHERE id_cargo IN (SELECT id_cargo FROM cargo_estudiante WHERE id_inscripcion = v_insc);
+
+    -- 2) Recibos (ya sin líneas)
+    DELETE FROM recibo WHERE id_recibo = ANY (v_recibos);
+
+    -- 3) Cargos, notas y asistencias (hijas de inscripción)
+    DELETE FROM cargo_estudiante WHERE id_inscripcion = v_insc;
+    DELETE FROM calificacion     WHERE id_inscripcion = v_insc;
+    DELETE FROM asistencia       WHERE id_inscripcion = v_insc;
+
+    -- 4) Inscripción
+    DELETE FROM inscripcion WHERE id_inscripcion = v_insc;
+
+    -- 5) Estudiante (solo si ya no tiene otras inscripciones)
+    DELETE FROM estudiante
+     WHERE id_estudiante = v_est
+       AND NOT EXISTS (SELECT 1 FROM inscripcion WHERE id_estudiante = v_est);
+
+    -- 6) Tutor (solo si ya no tiene otros hijos ni otros recibos)
+    DELETE FROM tutor
+     WHERE id_tutor = v_tutor
+       AND NOT EXISTS (SELECT 1 FROM estudiante WHERE id_tutor = v_tutor)
+       AND NOT EXISTS (SELECT 1 FROM recibo     WHERE id_tutor = v_tutor);
+END $$;
+
 COMMIT;
